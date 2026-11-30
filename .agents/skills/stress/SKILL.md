@@ -37,6 +37,7 @@ Phase 4 is **code review, not app driving** — it never touches the running app
 - [references/reliability.md](references/reliability.md)
 - [references/comb.md](references/comb.md)
 - [references/mischief.md](references/mischief.md)
+- [references/finish-the-job.md](references/finish-the-job.md) — **drive one real project to its real deliverable**, on a phone, with interruptions; when inspection has gone quiet but nobody has finished real work end to end
 - [references/bug-hunter.md](references/bug-hunter.md)
 - [references/personas.md](references/personas.md) — **the first-time-user panel** (5 independent persona agents, findings ranked by how many hit them, rerun to prove the fix)
 
@@ -54,6 +55,7 @@ Phase 4 is **code review, not app driving** — it never touches the running app
 - **"Break it" / "try to mess it up" / chaos** → mischief (optionally after one comb pass so you know the happy path)
 - **"Review the code for bugs"** → bug hunter
 - **"Test it as a real user" / launch QA / onboarding / "what confuses people" / "simulate N different users"** → the [persona panel](references/personas.md): independent first-time-user agents in parallel, merged into one list ranked by how many personas each defect hits, then a rerun of the identical panel to prove the fixes
+- **"Get real work done with it" / "can I finish X by tomorrow?" / before a deliverable is due** → [finish the job](references/finish-the-job.md): one real project, one real deliverable, minutes blocked and confusions counted
 - **"Hit the API" / contract / concurrency stress / "simulate the flow with API calls" / late stages nobody reaches in the browser** → comb or mischief with an **API-first** drive plan per [api-flows.md](references/api-flows.md); keep at least one browser lane unless the request is API-only or the target has no UI
 - **"Stress test this" / vague** → the standard run in [process.md](references/process.md): reliability first, then comb, then mischief; bug-hunt ugly code along the way
 
