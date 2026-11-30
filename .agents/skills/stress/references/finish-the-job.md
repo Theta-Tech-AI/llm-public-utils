@@ -10,13 +10,19 @@ Comb grooms a path, mischief refuses it, and the persona panel tests whose path 
 
 Same rules as every mode: [driving.md](driving.md) for the hands, [findings.md](findings.md) for what happens to a bug.
 
+## Where to run
+
+- **A dev or staging environment, or an authorized copy of the real project. Never production.** The environment rule is in [process.md → Phase 0](process.md#phase-0--deployment-lay-of-the-land); read it before the first run.
+- **Get explicit authorization first** for a real external send (an email, an invoice, a filing), a signature with legal effect, or a restart of a shared service. Without it, stop at the final action and confirm that it is ready.
+- **Keep the evidence private.** Put verbatim text and screenshots of real projects in the team's private tracker. Before anything goes public, redact client names, document content, URLs and project identifiers.
+
 ## The goal is the deliverable
 
-Pick **one real project** and **one real deliverable** — the thing a user would come to the product for (for example "a draft I can send for review", "an export my client can open", "an invoice the customer can pay"). Drive it **on a phone** (375px viewport, touch, real scroll; a real device when you have one), against a stated deadline.
+Pick **one real project** (an authorized copy, per *Where to run*) and **one real deliverable** — the thing a user would come to the product for (for example "a draft I can send for review", "an export my client can open", "an invoice the customer can pay"). Drive it **on a phone** (375px viewport, touch, real scroll; a real device when you have one), against a stated deadline.
 
 | Measure | Why |
 |---|---|
-| **Did the deliverable come out?** (yes / no) | The only success. A run that files twenty bugs and produces no deliverable failed. |
+| **Did the deliverable come out, and is it complete?** (yes / no) | The only success. Before you start, write down what the deliverable must contain. At the end, read it against that list, as in [comb.md](comb.md) knot 7. An export with a missing section is a "no". A run that files twenty bugs and produces no deliverable failed. |
 | **Minutes blocked** | Every stretch where you could not move forward, with its start and end time. |
 | **"What am I supposed to do now?" count** | Each time the screen left you without a next action. One per screen, counted. |
 
@@ -34,14 +40,13 @@ Ask them in this order, and write down the answer when it is not obvious:
 
 ## Interruption script — real life around the app
 
-A real operator does not sit still for a whole run. Plan these in, mid-task, on purpose:
+A real operator does not sit still for a whole run. Use the existing probes, and apply each one **mid-task on the deliverable path**, not on a page you are only looking at:
 
-| Interruption | How | What to watch |
-|---|---|---|
-| **Step away** | Leave the app for 3+ minutes in the middle of a task, then act at once on return — no refresh first. | Lease or lock lapse, session expiry, stale cached state flashing before the real state, an action that fails with no reason. |
-| **A deploy lands** | Keep driving while a new build rolls out (or restart the backend). | A run requeued and shown as "Queued" with no explanation, step timers counting from before the restart, work lost or done twice. |
-| **A second tab** | Open the same project in another tab and act in both. | Two views that disagree, a lock one tab holds against the other, a save that silently overwrites. |
-| **Next morning** | Close everything; come back hours later to the same project. | Can you tell where you were, what finished overnight, and what is waiting on you? |
+- **Step away:** idle past the real session, lease or token lifetime ([comb.md → Drive for time](comb.md#drive-for-time-not-just-for-path)), in the middle of a task. On return, act at once with no refresh.
+- **A deploy lands, a second tab:** use [mischief.md](mischief.md) ("Human factor" in pattern 6, and "Deploy / degraded window" in front-door chaos) while a stage of the deliverable is in progress. Look for a run requeued as "Queued" with no reason, and for step timers that count from before the restart.
+- **Next morning:** close everything and come back hours later to the same project. Can you tell where you were, what finished overnight and what is waiting on you? This one is only in this mode.
+
+Count the blocked minutes after each interruption separately, so the report shows which interruption cost the most.
 
 ## Premise audit
 
@@ -53,7 +58,7 @@ Hold every manual button, step and decision against the product's promise (for e
 
 ## Finish the path
 
-Reach the **final action** — the export, the send, the sign — on real data, every run. The worst bugs sit past the checks that walk the path:
+Reach the **final action** (the export, the send, the sign) on real data in every run. A real send or a real signature needs the authorization described in *Where to run*. The worst bugs sit past the checks that walk the path:
 
 - every search failing at the start of a stage, invisible until the stage's output was read;
 - one section that never drafted, because a guard refused the template's own placeholder marks as bad input.
@@ -66,7 +71,7 @@ Both passed every inspection that stopped at "the page loads and the button work
 2. **Find a workaround** (another route, a refresh, an API call, a second account) and **keep going**. The run's job is the deliverable; a block is not the end of the run.
 3. **Record the minutes lost**, from the moment you stopped moving to the moment you moved again.
 
-A block is the **highest-severity finding** of the run. File it per [findings.md](findings.md) with the minutes lost, the workaround and the words on screen.
+A block is the **highest-severity finding** of the run. File it per [findings.md](findings.md), in the private tracker, with the minutes lost, the workaround and the words on screen.
 
 ## Pattern checklist
 
@@ -85,7 +90,7 @@ Each is a class this mode finds that inspection tends to miss. One generic examp
 
 ## Report
 
-One line per run: deliverable out (yes/no), minutes blocked, confusion count, device, project, build SHA. Then the blocks (verbatim words, minutes, workaround), then the premise-audit findings, then the rest. Rerun the same project and deliverable after fixes; the numbers going down is the proof.
+One line per run: deliverable out (yes/no), minutes blocked, confusion count, device, project, build SHA. Then the blocks (verbatim words, minutes, workaround), then the premise-audit findings, then the rest. After the fixes, rerun the same deliverable on the fixed build. Use the [personas.md](personas.md) starting-state rule: restore a copy of the project in its state before the first run, because drafts or approvals left by run one make the numbers fall even when the bug is still there. Replay the same interruptions. Then check that the step that blocked run one now passes. The proof is lower numbers on that rerun.
 
 ## Anti-patterns
 
