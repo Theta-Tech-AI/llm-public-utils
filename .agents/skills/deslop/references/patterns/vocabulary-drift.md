@@ -24,7 +24,7 @@ When someone adds a field, the code still runs, and the new field is silently dr
 
 ## Variant: the hand-written list of members
 
-Here one place lists by hand what another place already holds: the tables to back up, the tools an agent has, the routes that need a login, the words that mark a heading.
+Here one place lists by hand what another place already holds: the tables to back up, the tools an agent has, the files that a build must copy.
 
 When someone adds a member, nothing fails. The backup misses the new table, and the check says that all is well. Ask where the members live, and read them from there: the catalog of the database, the registry, the folder. When a list by hand cannot be avoided, a test compares it with the real members, in both directions.
 

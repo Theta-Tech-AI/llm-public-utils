@@ -10,7 +10,7 @@ description: Deslop principle — Patchwork: compensating code you cannot simpli
 > "There's no way this is the cleanest way to simply achieve the goal. This is patchwork upon patchwork."
 > — the report that motivated this principle, from a reader who could not name a single wrong line
 
-Patchwork is code that **cannot be made simpler by deleting**. Every line answers a real incident. Every
+Patchwork is code that **cannot be made simpler by deleting**. Every line answers something that happened once. Every
 branch was added for a reason someone can still cite. A reviewer can spend an hour in the file and find
 nothing they are willing to remove — and still know, correctly, that the whole thing is wrong.
 
@@ -57,8 +57,8 @@ to any file.
 
 **0. Ask who wants the guard.** Was it an incident for a person, or did a test, a scan or a reviewer notice something odd?
 Name the source: a contract, a law, or the words of a person. If there is none, repair a real fault where it is, or leave
-the code alone. Do not add a rule, and never turn behaviour that a README, a test or a request states as wanted into its
-opposite. When behaviour *is* wanted, write in the README who asked for it, so that the next reader does not remove it.
+the code alone. Do not add a rule. Behaviour that a README, a test or a request states as wanted turns into its opposite
+only when the person who may decide that says so. When behaviour *is* wanted, write in the README who asked for it, so that the next reader does not remove it.
 
 > A news feed learned from what people searched for, because its owner had asked for that. A tester typed a made-up word,
 > saw it among the interests, and reported "a search is only a one-off look-up". The repair set the weight of a search to

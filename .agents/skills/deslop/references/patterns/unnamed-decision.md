@@ -32,15 +32,16 @@ Two places that answer differently are a bug: report it. Places that all agree, 
 
 ## Variant: a number that stands in for a property
 
-Two kinds of things need different treatment, and nobody wrote down what makes them different. The code tells them apart with a number that worked on the examples of that day: a similarity above 0.82 is "the same product", a text under 40 characters is "a heading", a run older than 30 minutes is "dead".
+Two kinds of things need different treatment, and nobody wrote down what makes them different. The code tells them apart with a number that worked on the examples of that day: a similarity above 0.82 is "the same product", a text under 40 characters is "a heading". A second place that has to tell them apart picks a number of its own.
 
 The sign is in the history: the number was changed again and again, and each change repaired one case and broke another. No value is right, because the number measures something beside the point.
 
 1. Say what the number is meant to separate: "a heading from a paragraph".
-2. Ask who already knows. The parser saw the heading style, the worker can say that it is alive, the record has an id.
-3. Carry that fact to the place that decides, and delete the number.
+2. Ask who already knows. The parser saw the heading style, the record has an id.
+3. Carry that fact to the place that decides, and delete the number. This is then
+   [consumer-redecides-producer](consumer-redecides-producer.md): the producer knew, and the consumer guessed.
 
-Keep a number when the thing itself is an amount (a price, a size, a waiting time), or when a person set it.
+Keep the number when nobody knows, and give it a name and one owner. Keep it too when the thing itself is an amount: a price, a size, or a deadline for a worker that can die without a word.
 
 ## Why it arises
 
