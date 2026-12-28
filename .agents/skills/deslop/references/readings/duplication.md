@@ -102,7 +102,7 @@ generations over one production codebase):
   self-clones, sibling-module logic clones, router/endpoint patterns, and
   schema/DDL duplication had ~100% fix rates. **Where it stalls:** cross-layer
   contract drift and config/prompt drift — real and dangerous, but the remedy
-  is a shared source of truth, codegen, or a sync contract test, not a code
+  is a shared source of truth, codegen, or (when it came back before) a sync contract test, not a code
   move; file those with the remedy named or they rot.
 - **Dedupe the dedup tracker first.** Successive scanner generations re-file
   the same clones (one triple-clone was filed 9–12 times). Before filing,
@@ -118,8 +118,9 @@ generations over one production codebase):
   to state the same contract and already disagree. Diff every pair of
   surfaces that *should* agree (guidance vs renderer, DB CHECK vs frontend
   enum, template vs prompt) — where they differ, you have both a bug and the
-  proof the duplication matters. Where they still agree, pin them with a sync
-  contract test so the drift fails loudly next time.
+  proof the duplication matters. Where they still agree, give them one owner.
+  When a test may hold two copies together instead: step 3 of
+  [the partial consolidation](../patterns/one-fact-many-owners.md#variant-the-partial-consolidation).
 
 **Hunt by behaviour, never by name.** A copied design renames its files, functions and variables; it cannot
 rename what it does to the outside world. File-name and def-list matches find only what someone named alike

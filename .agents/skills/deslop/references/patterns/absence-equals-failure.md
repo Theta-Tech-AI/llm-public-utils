@@ -45,7 +45,7 @@ A function returns at most fifty rows. There were seventy, and nothing in the an
 - A page loads one hundred documents and shows no sign that more exist.
 - A text is cut at 700 characters, in the middle of a sentence.
 
-Look for `[:N]`, `LIMIT n`, `top_k` and `max_…` whose result leaves the function without a second value. Then ask what the caller does when something is missing from it. A limit is often right; the silence is the fault. Filter before you cut, and say beside the items that more exist: `truncated`, a next cursor, or a total when you know it. Let a page say "the first 50". A worker that takes ten jobs and comes back for the rest needs none of this.
+Look for `[:N]`, `LIMIT n`, `top_k` and `max_…` whose result leaves the function without a second value. Then ask what the caller does when something is missing from it. A limit is often right; the silence is the fault. Filter before you cut, and say beside the items that more exist: `truncated` (read one row more than you return), a next cursor, or a total when you know it. Let a page say "the first 50". A worker that takes ten jobs and comes back for the rest needs none of this.
 
 ## Why it arises
 
