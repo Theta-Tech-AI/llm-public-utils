@@ -52,7 +52,7 @@ Why it arises:
 2. The search covered one side of a boundary. The other side (the upstream the code consumes, vendored or generated code) kept its copy.
 3. A surface was left out of the list with no reason, and nobody asked for one.
 4. Only the values were shared. Each component still wrote its own rule that reads them, so a new component can still write a new copy.
-5. The copy came back, and nothing failed (see step 3 of the repair).
+5. The copy came back, and nothing failed (see step 3 of the repair below).
 
 Find it:
 1. Grep both sides of every boundary: the downstream code, the upstream it consumes, and any generated or vendored code.

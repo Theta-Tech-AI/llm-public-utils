@@ -26,7 +26,7 @@ When someone adds a field, the code still runs, and the new field is silently dr
 
 Here one place lists by hand what another place already holds: the tables to back up, the tools an agent has, the files that a build must copy.
 
-When someone adds a member, nothing fails. The backup misses the new table, and the check says that all is well. Ask where the members live, and read them from there: the catalog of the database, the registry, the folder. When a list by hand cannot be avoided, step 3 of the repair in [one-fact-many-owners](one-fact-many-owners.md) says when a test that compares it with the real members is worth its upkeep.
+When someone adds a member, nothing fails. The backup misses the new table, and the check says that all is well. Ask where the members live, and read them from there: the catalog of the database, the registry, the folder. When a list by hand cannot be avoided, step 3 of [the partial consolidation](one-fact-many-owners.md#variant-the-partial-consolidation) says when a test that compares it with the real members is worth its upkeep.
 
 ## Why it arises
 
