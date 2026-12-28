@@ -25,7 +25,8 @@ answered at **design time**.
 
 The mechanism is unremarkable at every step:
 
-1. An incident happens. A guard is added at the site where it happened.
+1. An incident happens. A guard is added at the site where it happened. Often nobody asks whether it was an incident for
+   a person, or who wants the guard.
 2. The guard returns an untyped "something went wrong" that the next layer proxies upward.
 3. A second incident happens, adjacent. A second guard is added beside the first.
 4. Nobody is wrong at any point. Each commit is small, reviewed, and justified by a bug.
@@ -51,7 +52,18 @@ Three tells, in the order they usually surface:
 
 ## The diagnostics
 
-Run these before proposing any simplification of a file that felt like patchwork.
+Run these before proposing any simplification of a file that felt like patchwork, and the first one before adding a guard
+to any file.
+
+**0. Ask who wants the guard.** Was it an incident for a person, or did a test, a scan or a reviewer notice something odd?
+Name the source: a contract, a law, or the words of a person. If there is none, repair a real fault where it is, or leave
+the code alone. Do not add a rule, and never turn behaviour that a README, a test or a request states as wanted into its
+opposite. When behaviour *is* wanted, write in the README who asked for it, so that the next reader does not remove it.
+
+> A news feed learned from what people searched for, because its owner had asked for that. A tester typed a made-up word,
+> saw it among the interests, and reported "a search is only a one-off look-up". The repair set the weight of a search to
+> zero and changed the README and the tests to say the opposite. Three reviews checked that the code was right. None asked
+> who wanted the change.
 
 **1. Count compensating lines against doing lines.** State the module's purpose in one sentence. Every
 line that exists to check, repair, coerce, align, de-duplicate, recover, or police the doing is
@@ -161,9 +173,10 @@ In relation to other principles, patchwork sits closest to the diagnosis it desc
 1. **Patchwork is not one bad decision — it is the absence of a decision**, accumulated one justified
    incident at a time.
 2. **The tell is irreducibility**: every line is defended, and the whole is unowned.
-3. **Diagnose by compensation ratio, by naming the re-derived decision, and by asking what would make the
+3. **Ask first who wants the guard.** An odd test result is not a request.
+4. **Diagnose by compensation ratio, by naming the re-derived decision, and by asking what would make the
    branch unrepresentable.**
-4. **Repair by re-deciding the interface and letting the guards collapse together** — never by removing
+5. **Repair by re-deciding the interface and letting the guards collapse together** — never by removing
    them one at a time.
-5. **Do not send a mechanical sweep at it.** Sweeps find duplication and dead code; patchwork has neither,
+6. **Do not send a mechanical sweep at it.** Sweeps find duplication and dead code; patchwork has neither,
    and a sweep that "simplifies" it can silently drop the incident a guard existed to prevent.
