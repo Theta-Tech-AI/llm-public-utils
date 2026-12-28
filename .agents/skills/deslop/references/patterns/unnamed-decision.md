@@ -30,6 +30,18 @@ Searching will not find these places, because they share no words. Find them thi
 
 Two places that answer differently are a bug: report it. Places that all agree, with no name for the rule, are worth reporting too, because the next author will not know the rule exists.
 
+## Variant: a number that stands in for a property
+
+Two kinds of things need different treatment, and nobody wrote down what makes them different. The code tells them apart with a number that worked on the examples of that day: a similarity above 0.82 is "the same product", a text under 40 characters is "a heading", a run older than 30 minutes is "dead".
+
+The sign is in the history: the number was changed again and again, and each change repaired one case and broke another. No value is right, because the number measures something beside the point.
+
+1. Say what the number is meant to separate: "a heading from a paragraph".
+2. Ask who already knows. The parser saw the heading style, the worker can say that it is alive, the record has an id.
+3. Carry that fact to the place that decides, and delete the number.
+
+Keep a number when the thing itself is an amount (a price, a size, a waiting time), or when a person set it.
+
 ## Why it arises
 
 The author designed the normal case and met the odd case halfway through typing. They wrote the smallest thing that let the function finish. A reviewer sees one of these places at a time, and each one looks fine alone.
