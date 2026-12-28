@@ -57,7 +57,7 @@ to any file.
 
 **0. Ask who wants the guard.** Was it an incident for a person, or did a test, a scan or a reviewer notice something odd?
 Name the source: a contract, a law, or the words of a person. If there is none, repair a real fault where it is, or leave
-the code alone. Do not add a rule. Behaviour that a README, a test or a request states as wanted turns into its opposite
+the code alone. Do not add a rule. Behaviour that a document, a test, an issue or a request states as wanted turns into its opposite
 only when the person who may decide that says so. When behaviour *is* wanted, write in the README who asked for it, so that the next reader does not remove it.
 
 > A news feed learned from what people searched for, because its owner had asked for that. A tester typed a made-up word,

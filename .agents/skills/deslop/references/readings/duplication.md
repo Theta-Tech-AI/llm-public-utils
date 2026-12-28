@@ -118,8 +118,9 @@ generations over one production codebase):
   to state the same contract and already disagree. Diff every pair of
   surfaces that *should* agree (guidance vs renderer, DB CHECK vs frontend
   enum, template vs prompt) — where they differ, you have both a bug and the
-  proof the duplication matters. Where they still agree, pin them with a sync
-  contract test so the drift fails loudly next time.
+  proof the duplication matters. Where they still agree, give them one owner.
+  When a test may hold two copies together instead: step 3 of the repair in
+  [one-fact-many-owners](../patterns/one-fact-many-owners.md).
 
 **Hunt by behaviour, never by name.** A copied design renames its files, functions and variables; it cannot
 rename what it does to the outside world. File-name and def-list matches find only what someone named alike
