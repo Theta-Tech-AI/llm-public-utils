@@ -22,13 +22,13 @@
 | **Page agent** | the page's own component folder and the CSS it alone imports |
 | **Coordinator** | inventory, the brief, relaying shared faults to the shell agent, showing the user, integration, the ledger |
 
-A page agent that needs a shared change writes it in its report (*file, change, why, which pages it helps*) and does not make it. Before editing a file, a page agent checks who else imports it; more than its own page means it is shared. The coordinator forwards shared faults to the shell agent **while it is still running**, so they land in one place once.
+A page agent that needs a shared change writes it in its report (*file, change, why, which pages it helps*) and does not make it. If the permission check refuses an agent's edit to a shared file, the agent reports it and the coordinator asks the operator; nobody routes around a refusal. Before editing a file, a page agent checks who else imports it; more than its own page means it is shared. The coordinator forwards shared faults to the shell agent **while it is still running**, so they land in one place once.
 
 **Check who owns the frame before you change it.** Another session may be redesigning the header or layout at the same time; a shell fix built on the old structure conflicts on merge. Ask the frame's owner, hand over the rule and the reference branch, and let one owner implement it; then re-run the sweep when it lands.
 
 **Frame first, designed once.** Every page agent in the first campaign reported the same frame faults, and the header was then patched symptom by symptom. The frame owner designs the phone frame as one component (one grid, one row rule, the drawer, the margin) and lands the base rules (containment, one breakpoint) before the page agents start; page agents then see only their own faults.
 
-## 2. ✉️ The brief
+## 2. 📨 The brief
 
 Write one shared brief file and give each agent a short prompt that points at it plus its assignment. The brief carries:
 
@@ -43,7 +43,7 @@ Write one shared brief file and give each agent a short prompt that points at it
 - the project's code rules for CSS and components (tokens, comment style, no new dependencies);
 - cleanup: stop the preview server and close the browser session.
 
-Each prompt carries: the route(s) and component, the record id and user, worktree, branch, port and session name, and the agent's files. Update the brief when the first reports bring new traps; tell the running agents to re-read it.
+Each prompt carries: the route(s) and component, the record id and user, worktree, branch, port and session name, and the agent's files. Update the brief when the first reports bring new traps; tell the running agents to re-read it. **Verify each agent claim on the running page.** Check a shot's state before you call a regression (a filter panel the agent opened looks like a lost collapse). An overflow that an agent reports but that does not reproduce on the integrated build is not fixed with `overflow-x: hidden`: re-measure after integration and drop the patch.
 
 ## 3. ⚖️ Capacity
 
@@ -55,16 +55,16 @@ Watch the screenshot folders. Each time new shots land, send them to the user in
 
 ## 4. 🔗 Integrate, then check parity
 
-1. Merge the page branches one by one into an integration branch; a conflict means two owners touched one file: keep both intents, then tell the ledger.
+1. Merge the page branches one by one into an integration branch; a conflict means two owners touched one file: keep both intents, then tell the ledger. After the base rules land, search the merged diff for per-instance rules they now cover (size bumps, field sizes, per-host inset overrides, overflow hides) and delete them in the same batch.
 2. Run the typecheck and the build once on the merged tree.
-3. Start one local preview from the merged tree and run the probe on **every** page at 390 px (and 320 for the worst ones), with and without the page root. One table: page × count, before and after.
+3. Start one local preview from the merged tree and run the probe on **every** page of the inventory at the widths of [SKILL.md § happy](../SKILL.md#-when-is-an-agent-happy), with and without the page root. One table: page × count, before and after.
 4. Shoot every page at 390 px and 1280 px and send them: the desktop layout must not have moved.
 5. Review the diff with a second reader before merge, as any change.
 6. **Parity check on the deployed environment** after the deploy: the same pages, the same widths, the same probe. The result should match localhost. A difference (fonts not loaded, a different CDN asset, real data with longer names, a gateway banner) is a finding for the ledger, not a reason to iterate on the cloud.
 
 ## 5. 📒 Fold back
 
-Collect every agent's "Findings for the skill" lines into [findings.md](findings.md) under the campaign's date. Then promote:
+At each accepted batch, record verified findings for the campaign date in [findings.md](findings.md). Add research that changes the active brief while page agents can use it. Tell active agents which reference changed. Promote repeated findings when the evidence supports them:
 
 - a fault class that two or more pages hit → a rule in [checklist.md](checklist.md) or a sharper threshold;
 - a fix that worked twice → a pattern in [fixes.md](fixes.md);
@@ -73,3 +73,9 @@ Collect every agent's "Findings for the skill" lines into [findings.md](findings
 - a research source that changed a fix → [research.md](research.md).
 
 Keep findings provider-neutral here (the framework and the fault, not the product); product-specific rules go into the project's own design file.
+
+## 6. 🧹 Clean up after each batch
+
+At each batch handoff and at session end, clean up the campaign's artifacts. Measure disk use before and after. Close browser sessions and stop preview servers whose owners have finished. Keep a matched before-and-after pair for every accepted change and keep captures linked from reports, issues, or pending hosted checks.
+
+Preview removals first. For a duplicate capture, verify that the retained copy is byte-identical and that the extra path has no references. For an obsolete build or dependency directory, confirm that it is reproducible and that no active preview uses it. Report the space recovered and any large artifact still in use.

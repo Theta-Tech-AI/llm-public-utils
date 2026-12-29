@@ -1,6 +1,6 @@
 ---
 name: mobile-friendly
-description: "Make every page of a web app work on a phone: research current mobile practice on the web, inventory the pages, give each page its own agent with a private local preview server (edit to screen in about a second), render it at phone widths in an agent browser, measure it with a probe (sideways overflow, overlaps, tap targets, text and input sizes, left edges, sticky bars), critique the screenshot, fix, re-shoot and loop until clean, send the user every screenshot as it is taken, then fold what the campaign found back into this skill. Use when the user says mobile friendly, responsive, phone layout, small screen, it breaks on my phone, test on mobile, or asks to fan out over pages for a layout pass."
+description: "Make every page of a web app work on a phone: research current mobile practice on the web, inventory the pages, give each page its own agent with a private local preview server (edit to screen in about a second), render it at phone widths in an agent browser, measure it with a probe (sideways overflow, overlaps, tap targets, text and input sizes, left edges, sticky bars), critique the screenshot, fix, re-shoot and loop until clean, send the user every screenshot as it is taken, then update the skill with verified findings as the campaign runs. Use when the user says mobile friendly, responsive, phone layout, small screen, it breaks on my phone, test on mobile, or asks to fan out over pages for a layout pass."
 ---
 
 # Mobile friendly: design the phone layout on purpose
@@ -12,7 +12,7 @@ Two instruments, used together on every iteration:
 | Instrument | Catches | Misses |
 |------------|---------|--------|
 | 📸 **Screenshot** (agent browser, phone viewport) | first screen, hierarchy, crowding, awkward wraps, empty bands, a fold that hides the main content | a 40 px target that looks fine, an 11 px label, a 2 px overflow, a 15 px input that zooms on iOS |
-| 📏 **Probe** ([`scripts/mobile-probe.js`](scripts/mobile-probe.js)) | sideways overflow (document and the app's own scroll container) and its outermost cause, overlapping boxes, targets under 44 px or closer than 8 px, text under 12 px, body text under 16 px, inputs under 16 px, left-edge histogram, fixed/sticky bar share, truncation, `100vh`, blocked zoom | anything about meaning, order or taste; what is below the fold of a page that scrolls inside a container |
+| 📏 **Probe** ([`scripts/mobile-probe.js`](scripts/mobile-probe.js)) | sideways overflow (document and the app's own scroll container) and its outermost cause, overlapping boxes, targets under 44 px or crowded, text under 12 px, body text under 16 px, inputs under 16 px, left-edge histogram, fixed/sticky bar share, truncation, `100vh`, blocked zoom | anything about meaning, order or taste; what is below the fold of a page that scrolls inside a container |
 
 ## 🔁 The campaign
 
@@ -24,15 +24,16 @@ Two instruments, used together on every iteration:
 | 3 | 🧱 **Frame first, designed once**: the frame every page shares (header, drawer, margins) is designed as ONE component with one phone layout, and the base rules (containment, one breakpoint) are in place | frame owner | the frame passes on three pages; then the page agents start |
 | 4 | 👥 **One agent per page** runs [the loop](references/loop.md): shoot → probe → critique → fix → re-shoot | page agents | the happy test below |
 | 5 | 📸 **Show the user** every screenshot as it lands, in the chat, as images ([loop.md § show](references/loop.md#-show-the-user)) | coordinator | the user has seen each page's before, each iteration, and its after |
-| 6 | 🔗 **Integrate** on localhost: merge, typecheck, re-probe every page | coordinator | one table, every page, every count, before → after |
+| 6 | 🔗 **Integrate** on localhost: merge, typecheck, delete the per-instance rules the base rules now cover, re-probe every page | coordinator | one table, every page, every count, before → after |
 | 7 | ☁️ **Parity check** on the deployed environment: same pages, same widths, same probe | coordinator | cloud matches localhost; any difference is a finding |
-| 8 | 📒 **Fold back** findings into [findings.md](references/findings.md), then promote ([fan-out.md § fold back](references/fan-out.md#5--fold-back)) | coordinator | the skill knows what the campaign learned |
+| 8 | 📒 **Update the skill as work lands** ([fan-out.md § fold back](references/fan-out.md#5--fold-back)) | coordinator | verified findings and research are available to later workers |
+| 9 | 🧹 **Clean up at each batch handoff** ([fan-out.md § cleanup](references/fan-out.md#6--clean-up-after-each-batch)) | coordinator | retired previews are stopped, matched evidence is kept, and reclaimed disk space is recorded |
 
 **Localhost is where the work happens; the cloud only confirms.** The loop needs the time from edit to screenshot to be milliseconds, at worst a few seconds: a hot-reload dev server on the same machine. A deploy takes minutes to an hour, so it is never part of the loop; it is the last step, to prove the deployed app looks the same.
 
 **Why frame first, designed once:** in the first campaign every page agent reported the same four frame faults (header row, side margin, back-link target, `100vh`), and the header was then fixed symptom by symptom (a gap, a wrap, an icon size, an overflow menu) while another team redesigned it. Design the phone frame as one component with one grid and one row rule before page work; page agents report frame faults and never fix them.
 
-**When a fault class repeats, fix the class:** a fault seen on three pages (text running past its box, a target under 44 px) gets a base rule at the owner of all of them and a probe check, and the instance fixes are deleted. Five spot fixes for spilled text in the first campaign were one missing rule ([checklist.md M12](references/checklist.md)).
+**When a fault class repeats, fix the class:** a fault seen on two or more pages (text running past its box, a target under 44 px) gets a base rule at the owner of all of them and a probe check, and the instance fixes are deleted. Five spot fixes for spilled text in the first campaign were one missing rule ([checklist.md M12](references/checklist.md)).
 
 Use a lower-cost model for the page agents when the runtime supports it. Keep one page per agent and limit active previews to the capacity of the machine. The coordinator reads the before and after images and resolves shared defects before publishing.
 
@@ -40,7 +41,7 @@ Use a lower-cost model for the page agents when the runtime supports it. Keep on
 
 All of these, at **320 px, 390 px and the widest phone width** (one pixel under the app's phone/desktop breakpoint), 844 px high, and once **at the breakpoint** to confirm the desktop layout starts there:
 
-1. 📏 Probe, page scope (`window.__mobileProbeRoot` set to the page's own container): `pageScrollsSideways`, `overflow`, `overlaps`, `smallInputs`, `zoomBlocked` are 0. `smallTargets`, `crowdedTargets`, `smallText`, `smallBody`, `truncated`, `clipped`, `unnamedScrollRegions`, `barsOverShare`, `vhRules` are 0, or each remaining item is named in the report with the reason it stays (an inline link in a sentence; a third-party widget; a frame fault owned by the shell).
+1. 📏 Probe, once with the page's own container as root (`window.__mobileProbeRoot`) and once with the root `body`, so that the header's own controls are judged too. **Every count is 0**, except `distinctEdges` (read `edges`) and `smallSecondary` (short labels of 12 px). `pageScrollsSideways`, `overflow`, `overlaps`, `smallInputs`, `letterColumn`, `splitWords`, `offscreenFixed` and `zoomBlocked` have no exceptions; any other count that stays is named in the report with its reason (an inline link in a sentence; a third-party widget; a frame fault that the shell owns). A 0 counts only when it was measured: `sampling.incomplete` is empty, and after the walk ([loop.md § 3](references/loop.md#3--probe)) `coverage.unseen` holds only controls whose `why` is explained.
 2. 📸 Critique: every question in [checklist.md § critique](references/checklist.md#-critique-questions) has its expected answer, in both themes if the app has two.
 3. 🔁 The last two iterations changed nothing the critique cares about. Three iterations without progress on one fault mean the fault is structural: stop and report it, do not keep nudging pixels.
 
