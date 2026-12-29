@@ -126,15 +126,16 @@ Paste more than you think you need:
 - Log lines with timestamps
 - **Code pointers** (see below)
 
-## Suspected cause
-Best guess with pointers into the code. Say if uncertain.
+## Cause
+One of the two, never a guess written as a fact:
+- **Proven:** the design decision that let it happen, with the evidence that proves it (log line, stored row, code path run or read end to end)
+- **Not diagnosed:** what the evidence rules out, and the next check that would prove or refute the best lead
 
-## Suggested fix
-Concrete, actionable suggestions (even if wrong — they accelerate triage):
-- Which function/handler/component to change
-- Invariant to enforce (e.g. "DELETE must make subsequent PATCH return 404")
-- Test to add (UI, API, or unit)
-- Whether a quick guard is enough vs a deeper redesign
+## Fix shape
+Only under a proven cause; leave the section out otherwise, and the issue asks for the diagnosis:
+- The owner of the fact and the invariant to enforce there (e.g. "DELETE must make subsequent PATCH return 404")
+- The copies and guards that go away with it
+- The live check that proves the class is gone
 
 ## Severity
 One of: `severity:critical` | `severity:high` | `severity:medium` | `severity:low` | `severity:latent`
@@ -186,18 +187,18 @@ def update_order(order_id, body):
 
 If the bug is UI/API disagreement, link **both** sides (frontend gate + backend handler).
 
-### Suggested fix + justification
+### Justification always, a fix shape only from a proven cause
 
-Always include both:
+| Section | When | Purpose |
+|---------|------|---------|
+| **Why this is an issue** | always | Persuade a busy maintainer it deserves attention |
+| **Fix shape** | the cause is proven | Give the fixer the owner and the invariant |
 
-| Section | Purpose |
-|---------|---------|
-| **Why this is an issue** | Persuade a busy maintainer it deserves attention |
-| **Suggested fix** | Reduce time-to-first-patch; show you've thought past the symptom |
+A fix written before the diagnosis is built as written: the next agent repairs the place you named and the class stays.
 
 Good justification names the failure mode: data integrity, authz hole, user-blocking workflow, incorrect clinical/business output, security, silent wrong answer, accessibility trap, etc.
 
-**Aim the fix at the owner of the fact, not at the site of the symptom.** A padded value that passed validation and was stored padded is not fixed by "trim before storing": the checker normalised a private copy and the raw value travelled on, so the fix is one parse at the boundary into the canonical value that every later reader and writer uses. Before writing the suggestion, ask where the value or rule first enters the system, how many places re-derive or repair it (count them — the count is evidence), and how many readers decide the same fact. Name the class, list its sibling symptoms, and give one live check for the class. Unknowns are fine at filing time: file with what you have and add the owner, siblings and check as you learn them. A guard at the symptom site is acceptable only with a stated reason why the owner cannot enforce it.
+**Aim the fix at the owner of the fact, not at the site of the symptom.** A padded value that passed validation and was stored padded is not fixed by "trim before storing": the checker normalised a private copy and the raw value travelled on, so the fix is one parse at the boundary into the canonical value that every later reader and writer uses. Before writing the fix shape, ask where the value or rule first enters the system, how many places re-derive or repair it (count them — the count is evidence), and how many readers decide the same fact. Name the class, list its sibling symptoms, and give one live check for the class. Unknowns are fine at filing time: file with what you have, ask for the diagnosis, and add the owner, siblings, check and fix shape once the cause is proven. A guard at the symptom site is acceptable only with a stated reason why the owner cannot enforce it.
 
 Good fix suggestions are small and testable: "reject PATCH after DELETE with 404", "disable Continue when `workflow-state.se_complete` is false and match API", "add regression test X".
 
@@ -266,12 +267,12 @@ List first so you reuse existing names when close enough (`gh label list`), but 
 
 ## Fix the issue behind the issue
 
-Before you patch a bug, find the bad design that let it occur in the first place. The symptom is one instance; the design gap produces the next one too. This never delays filing: file the confirmed failure first with the cause hypothesis you have, then add what these steps find to the issue (or artifact) as you learn it.
+Before you patch a bug, find the bad design that let it occur in the first place. The symptom is one instance; the design gap produces the next one too. This never delays filing: file the confirmed failure first, with the cause marked as proven or not diagnosed, then add what these steps find to the issue (or artifact) as you learn it.
 
 1. **Name the class** in one line (for example "two owners of one fact", "rule only in the client", "freshness by time", "per-site lease take").
 2. **Find the decision the design never made** — who owns this fact, where the rule first enters, which one function every reader should call.
 3. **Count the siblings:** search the codebase for every other instance of the class, and the closed issues for earlier fixes of it. A class fixed before for a different instance needs the mechanism that ends it, not another instance fix.
-4. **Write the three-paragraph talk-through before you fix.** Use the format of *Talk a bug through with the owner* below (the bug; the fix; what the owner will say, one level deeper), with paragraph 2 as the fix you propose. Change the proposal until no paragraph-3 point applies inside the scope you were authorized to fix; a point outside that scope becomes a filed follow-up, never a blocker for the scoped fix. A coordinator writes it before briefing a fixer and puts all three paragraphs in the brief: paragraph 3 is where a patch in the brief shows up (a budget or guard where a mechanism should not exist, a new function beside the copies it should replace, a poll where an event exists). If the `deslop` skill is installed, have it review the proposal too (the brief, or a solo fixer's own three paragraphs): a scoped deslop pass over the proposed fix names the principles it touches and the copies it should delete, and its findings follow the same scope rule: in-scope findings change the proposal before the fix starts, out-of-scope ones become filed follow-ups. In a report-only run there is no authorized scope, so every applicable paragraph-3 point changes the proposal itself; steps 5 and 6 are written into the issue or findings artifact as the proposal (the class check is recorded, not run, in a static hunt), and step 7 does not apply.
+4. **Prove the cause, then write the three-paragraph talk-through before you fix.** A cause is proven by a log line, a stored row or a run of the code path, not by a plausible reading. Use the format of *Talk a bug through with the owner* below (the bug; the fix; what the owner will say, one level deeper), with paragraph 2 as the fix you propose. Change the proposal until no paragraph-3 point applies inside the scope you were authorized to fix; a point outside that scope becomes a filed follow-up, never a blocker for the scoped fix. A coordinator writes it before briefing a fixer and puts all three paragraphs in the brief: paragraph 3 is where a patch in the brief shows up (a budget or guard where a mechanism should not exist, a new function beside the copies it should replace, a poll where an event exists). If the `deslop` skill is installed, have it review the proposal too (the brief, or a solo fixer's own three paragraphs): a scoped deslop pass over the proposed fix names the principles it touches and the copies it should delete, and its findings follow the same scope rule: in-scope findings change the proposal before the fix starts, out-of-scope ones become filed follow-ups. In a report-only run there is no authorized scope, so every applicable paragraph-3 point changes the proposal itself; steps 5 and 6 are written into the issue or findings artifact as the proposal (the class check is recorded, not run, in a static hunt), and step 7 does not apply.
 5. **Fix at the owner** (if mid-fix the design changes from the step-4 proposal in what owns the fact or how it is enforced, stop and redo step 4 on the new design before continuing) (only in a run where the user asked for fixes; otherwise write this as the proposed fix in the issue) so the class cannot recur, and delete the per-site copies it replaces. A guard at the symptom site is acceptable only with a stated reason why the owner cannot enforce it.
 6. **Say it in the issue and the fix:** the class, the owner, the siblings found, and a proposed check that would prove the class is gone, not only the instance. Run it when your mode and the user's authorization allow live testing (a static bug hunt only records it); it is a follow-up, and the fix's own verification below stays the gate.
 7. **Write the talk-through again after the fix, have it reread, and decide.** This gate applies to every fix and decides whether it lands:
@@ -320,7 +321,7 @@ EOF
 
 ## Artifacts (no GitHub)
 
-If you cannot file issues, write `docs/stress-findings-YYYYMMDD.md` (or HTML) with the **same sections and detail bar**, including permalinks and suggested fixes. Commit when appropriate. Summarize with the file path.
+If you cannot file issues, write `docs/stress-findings-YYYYMMDD.md` (or HTML) with the **same sections and detail bar**, including permalinks, the cause as proven or not diagnosed, and a fix shape only under a proven cause. Commit when appropriate. Summarize with the file path.
 
 ## Learn from bugs users found first
 
@@ -345,7 +346,7 @@ Filing and fixing teach the system; talking a fixed bug through with the person 
 
 **The owner-feedback exercise** (separate from the per-fix gate in steps 4 and 7, and never a condition for landing): pick a bug yourself, preferring one whose fix you suspect was a patch, and talk it through with the owner. The point is to find out where your judgement and the owner's differ, not to show the work went well.
 
-**The same three paragraphs work for a bug that is not fixed yet:** the second paragraph is then the fix you propose (steps 4 and 7 of *Fix the issue behind the issue* make writing them before and after every fix a required step). And put the third paragraph in every medium-or-worse issue you file, as a closing section (for example "What the owner would say"), so the fixer starts from the class and not from the instance. With no earlier critiques to ground it in, label it as your own hypothesis; never hold back the filing for it.
+**The same three paragraphs work for a bug that is not fixed yet, once its cause is proven:** the second paragraph is then the fix you propose (steps 4 and 7 of *Fix the issue behind the issue* make writing them before and after every fix a required step). And put the third paragraph in every medium-or-worse issue whose cause you proved, as a closing section (for example "What the owner would say"), so the fixer starts from the class and not from the instance. With no earlier critiques to ground it in, label it as your own hypothesis; never hold back the filing for it.
 
 **Where the deeper decision usually hides.** The six questions of the deslop reading *One Level Deeper* are the checklist (should the mechanism exist; who owns the fact; is it in the right channel; what moves the state on, and what happens on failure; is there a silent default; what did the fix delete). Two questions are easy to forget:
 - **How long was the bug live before anyone saw it, and why?** Investigate the detection gap: no alert was defined, an alert went to nobody, or delivery or a filter dropped it. Each is a second defect with its own fix; name the one the evidence shows.
