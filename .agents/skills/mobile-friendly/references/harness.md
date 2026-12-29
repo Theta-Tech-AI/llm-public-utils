@@ -40,7 +40,7 @@ A state the local stack cannot show (an editor in edit mode, rows that need a fi
 
 For layout and navigation checks, use the local fixture's authorized read responses and simulate edits in the browser. Install the write guard before the first navigation. For applications that autosave on close, intercept writes in the page's fetch path, including requests with `keepalive`, and block app beacons that write data. Keep browser request interception as a second check. Interception alone can miss a request during browser shutdown.
 
-The surest guard stands outside the browser: a small proxy between the dev server and the backend that refuses every method except GET and the few reads that travel as POST, and logs what it refused. A guard inside the page is gone after the next navigation, and an app that keeps unsent edits then sends them.
+The surest guard stands outside the browser: a small proxy between the dev server and the backend that refuses every method except GET and the few reads that travel as POST, and logs what it refused. It passes no websocket upgrade unless you know that the app only reads there. A guard inside the page is gone after the next navigation, and an app that keeps unsent edits then sends them.
 
 Check one simulated write against the guard before you use the fixture. Confirm the guard stops it before it reaches the backend. Re-read the affected fixture record or revision after the run. If a flow needs a real save, use a dedicated disposable fixture and record that save in the verification notes.
 

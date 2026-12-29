@@ -8,7 +8,7 @@
 - **Find the cause first.** The probe's `overflow` list names the outermost element past the right edge. Open its children: the culprit is usually one child that will not shrink.
 - **Flex or grid child refuses to shrink.** A flex item's `min-width` is `auto` (its content's width), so a long word, a URL, an id or a `white-space: nowrap` label keeps it wide. Fix: `min-width: 0` on the flex/grid child (and `overflow-wrap: anywhere` on the text in it). This is the most common cause.
 - **Fixed widths.** `width: 480px`, `min-width: 600px`, a grid with `grid-template-columns: 300px 1fr`. Fix: `max-width: 100%`, `minmax(0, 1fr)`, or one column under the breakpoint.
-- **Long unbreakable strings.** ids, file names, hashes, emails. Fix: `overflow-wrap: anywhere` on that text, never on the whole page; `break-word` in a table cell.
+- **Long unbreakable strings.** ids, file names, hashes, emails. Fix: `overflow-wrap: anywhere` on that text, never on the whole page. In a table: [M12](checklist.md).
 - **Media.** `img, video, canvas, svg { max-width: 100%; height: auto; }` where the app lacks it.
 - **Tables.** See below; never let a table set the page width.
 - **Not a fix:** `overflow-x: hidden` on `html`, `body` or the page wrapper. It also breaks `position: sticky` inside it.
@@ -18,7 +18,7 @@
 - **Stacked records:** under the breakpoint, render each row as a card: the name as the card title, then two or three key facts as label-above-value pairs, the rest behind a tap. In CSS-only form: `tr { display: grid }`, `td::before { content: attr(data-label) }` as a small muted label above the value (13 px, secondary colour, no colon). Keep a header row of plain text in the accessibility tree: hide it visually (a visually-hidden class), not with `display: none`, which drops the header-to-cell association ([WAI: tables](https://www.w3.org/WAI/tutorials/tables/tips/)). A header row that holds controls (sort buttons) is the exception: visually hidden, its buttons stay focusable but unseen (a focus-visible failure), so remove it and move its function (a Sort select) where the user can see it. Better still, render real records (a list of cards with their own labels) on phones.
 - **Shape the card, not only the stack:** a generic stack rule gives one label block per cell (a 6-cell row became ~900 px). Put the row on a grid (`tr { display: grid; grid-template-columns: repeat(6, 1fr) }`), the name across all columns, three short figures spanning 2 each, two dates spanning 3 each: one compact card.
 - **Sorting dies with the header row:** when column headers hide on phones, move sort into the filter panel as one `Sort` select (key and direction).
-- **`overflow-wrap: anywhere` in a table:** it lowers a column's min-content width to one letter, so words split ("Standar/d"). Table cells use `overflow-wrap: break-word` on phones.
+- **`overflow-wrap: anywhere` in a table:** it lowers a column's min-content width to one letter, so words split ("Standar/d"). Table cells use `overflow-wrap: break-word` with a limit on the column: [M12](checklist.md).
 - **Priority columns:** keep name + one status, hide the rest under the breakpoint, show them on row tap or in a detail view.
 - **A matrix that must stay a table:** wrap it in `<div role="region" aria-label="…" tabindex="0" style="overflow-x:auto">`, freeze the first column (`position: sticky; left: 0` on the first cell, with a background), and let a cut-off column show as the cue.
 

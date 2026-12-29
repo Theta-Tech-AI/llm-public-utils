@@ -61,8 +61,8 @@
 //   meta            {viewport, zoomBlocked, fitCover}
 //   scroller        the page scroller whose metrics follow: the innermost page scroller that really scrolls, or "document"
 //   coverage        {controls, seen, unseen, unseenList} over ALL controls in scope, across the runs of one walk: each run adds the
-//                   controls it sampled to window.__mobileProbeSeen. It starts again by itself at another size, text size, theme,
-//                   root or address; set it to null after a change of the page's state. Scroll, run, repeat until scrollTop +
+//                   controls it sampled to window.__mobileProbeSeen. It starts again by itself at another size, text size,
+//                   root or address; set it to null after a change of theme or state. Scroll, run, repeat until scrollTop +
 //                   clientHeight >= scrollHeight; each one still unseen then says why
 //   scrollTop, scrollHeight, clientHeight   of that scroller: accumulate coverage across scroll stops until the bottom
 //   ms              run time of the probe in milliseconds
@@ -190,8 +190,10 @@
     pageList = scrollable.filter((e) => { const r = box(e); return r.width >= W * 0.9 && r.height >= H * 0.5; });
   }
   const pageScrollers = new Set(pageList);
-  // An app shell locks the document (overflow hidden on html or body): content taller than the screen does not make it move.
-  const docMoves = doc.scrollHeight > doc.clientHeight + 1 && ![doc, document.body].some((e) => /^(hidden|clip)$/.test(style(e).overflowY));
+  // An app shell locks the document: content taller than the screen does not make it move. The viewport takes the overflow of
+  // html, or that of body where html has none.
+  const docFlow = [doc, document.body].map((e) => style(e).overflowY).find((flow) => flow !== "visible");
+  const docMoves = doc.scrollHeight > doc.clientHeight + 1 && !/^(hidden|clip)$/.test(docFlow);
   const sideways = (s) => (s === doc
     ? Math.max(0, doc.scrollWidth - W)
     : /(auto|scroll)/.test(style(s).overflowX) ? Math.max(0, s.scrollWidth - s.clientWidth) : 0);
@@ -280,7 +282,7 @@
   const passing = (a, b) => { const [fa, fb] = [floats(a), floats(b)]; if (fa === fb) return false; const [bar, page] = fa ? [a, b] : [b, a]; return box(bar).top < H / 2 ? !atTop : !atEnd; };
 
   // Tap targets: a link inside running text is exempt (WCAG 2.5.8 inline exception), but it needs a name as any control does.
-  const EDITABLE = "[contenteditable]:not([contenteditable=false])";
+  const EDITABLE = "[contenteditable]:not([contenteditable=false], [contenteditable=inherit])";
   const TAPPABLE = "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option], [role=combobox], [role=slider], [role=spinbutton], [role=textbox], [role=searchbox], [role=treeitem], " + EDITABLE;
   // An outer element of this kind activates the same thing as the control inside it.
   const CONTROL = "a[href], button, summary, label, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option]";
@@ -323,12 +325,13 @@
     return v;
   };
   // The element and those of its ancestors that can clip it: a fixed box is clipped only from its containing block up.
+  const HOLDS = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective"];
   const clippers = (e) => {
     const out = [];
     let free = false;
     for (let p = e; p && p !== document.body; p = p.parentElement) {
       const cs = style(p);
-      if (cs.transform !== "none" || cs.filter !== "none" || cs.perspective !== "none" || /paint|layout|strict|content/.test(cs.contain)) free = false;
+      if (HOLDS.some((prop) => (cs[prop] || "none") !== "none") || /paint|layout|strict|content/.test(cs.contain) || /transform|translate|rotate|scale|filter|perspective/.test(cs.willChange)) free = false;
       if (!free) out.push(p);
       if (cs.position === "fixed") free = true;
     }
@@ -706,7 +709,7 @@
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     let split = null;
     for (let n = walker.nextNode(); n && !split && !late(); n = walker.nextNode()) {
-      if (!shown(n.parentElement) || decor(n.parentElement) || hiddenVisually(n.parentElement)) continue;
+      if (readerOnly(n.parentElement) || hiddenVisually(n.parentElement)) continue;
       for (const m of n.textContent.matchAll(/\S+/g)) {
         if (late()) break;
         if (m[0].length > 24 || /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(m[0])) continue; // CJK may break between any two characters
@@ -903,7 +906,7 @@
   // Elements become readable names only for the lists that are printed.
   const named = (list) => list.slice(0, LIMIT).map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v instanceof Element ? name(v) : v])));
   // Coverage across the scroll stops of one walk. Another layout, scope or page is another walk: what was whole there proves nothing here.
-  const walkOf = [W, H, style(doc).fontSize, matchMedia("(prefers-color-scheme: dark)").matches, doc.className, rootSelector, location.href].join("|");
+  const walkOf = [W, H, style(doc).fontSize, style(document.body).backgroundColor, style(document.body).color, rootSelector, location.href].join("|");
   if (!(window.__mobileProbeSeen instanceof WeakSet) || window.__mobileProbeWalk !== walkOf) {
     [window.__mobileProbeSeen, window.__mobileProbeWhy, window.__mobileProbeWalk] = [new WeakSet(), new WeakMap(), walkOf];
   }
