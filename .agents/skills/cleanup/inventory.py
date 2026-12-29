@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the cleanup inventory and the change since the last run.
 
-Read-only (except --reap-browsers-older-than with --yes). Run it at the start of a cleanup, after each
+Read-only except `git fetch` and the snapshot it writes at --state; --list-browsers-older-than only reads. Run it at the start of a cleanup, after each
 merge batch and at the end:
     python3 .agents/skills/cleanup/inventory.py [--ref origin/main] [--detail] [--state FILE]
         [--code-roots a/,b/] [--frozen-docs docs/library/] [--baseline-glob 'ci/baseline*.txt']
@@ -354,21 +354,180 @@ def agent_browser_processes() -> tuple[list[tuple[int, int]], list[tuple[int, in
     return daemons, browsers
 
 
-def reap_browsers(hours: float, yes: bool) -> None:
-    """Dry run unless yes: terminate agent-browser Chrome main processes older than the longest legitimate run.
+def dev_server_processes() -> list[tuple[int, int, int]]:
+    """(pid, age seconds, RSS KB) of node processes running vite (not vitest): dev and preview servers."""
+    out = subprocess.run(["ps", "-u", str(os.getuid()), "-o", "pid=,etimes=,rss=,args="], capture_output=True, text=True).stdout
+    rows = []
+    for line in out.splitlines():
+        parts = line.split(None, 3)
+        argv = parts[3].split() if len(parts) == 4 else []
+        # The script itself must be vite, and a build is not a server.
+        if len(argv) > 1 and os.path.basename(argv[0]) == "node" and re.search(r"/vite(\.js)?$", argv[1]) and "build" not in argv[2:]:
+            rows.append((int(parts[0]), int(parts[1]), int(parts[2])))
+    return rows
 
-    Age is a proxy, not proof the owner is gone: pick HOURS above any real run, and look at the list first.
+
+def list_stale_browsers(hours: float) -> None:
+    """List agent-browser Chrome main processes and node dev servers older than HOURS: candidates to inspect.
+
+    Listing only. Its matching is a heuristic (an agent-browser path in the process tree, vite in the arguments), so
+    stop processes with a reaper that applies the skill's rules (exact launcher profile, running binary, scopes,
+    pidfd with a scan-time start check), never from this list by pid.
     """
     if not hours > 0:
-        sys.exit("--reap-browsers-older-than needs a positive number of hours")
+        sys.exit("--list-browsers-older-than needs a positive number of hours")
     _, browsers = agent_browser_processes()
     stale = [(pid, age) for pid, age in browsers if age > hours * 3600]
     for pid, age in stale:
-        print(f"  {'killing' if yes else 'would kill'} browser pid {pid} (age {age / 3600:.1f} h)")
-        # Re-read the process just before signaling, so a recycled pid is never hit.
-        if yes and (pid, age) in [(p, a) for p, a in agent_browser_processes()[1] if a > hours * 3600]:
-            os.kill(pid, 15)
-    print(f"  {len(stale)} stale of {len(browsers)} agent-browser browsers (older than {hours} h)")
+        print(f"  browser pid {pid} (age {age / 3600:.1f} h)")
+    print(f"  {len(stale)} of {len(browsers)} agent-browser browsers older than {hours} h")
+    servers = dev_server_processes()
+    old, unknown = [], 0
+    reader_ns = os.readlink("/proc/self/ns/cgroup")
+    for pid, age, rss in servers:
+        if age <= hours * 3600:
+            continue
+        # Scope and age must describe one process: the start time is read before and after the cgroup, and the age
+        # comes from it, so a PID reused since the ps snapshot is young or changes start time and counts as unknown.
+        try:
+            before = Path(f"/proc/{pid}/stat").read_bytes().rsplit(b")", 1)[1].split()[19]
+            raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+            argv = [x.decode(errors="replace") for x in raw.removesuffix(b"\0").split(b"\0")]
+            rss = next(int(l.split()[1]) for l in Path(f"/proc/{pid}/status").read_text().splitlines() if l.startswith("VmRSS:"))
+            cgroup = Path(f"/proc/{pid}/cgroup").read_text(errors="replace")
+            cgroup_ns = os.readlink(f"/proc/{pid}/ns/cgroup")
+            raw_after = Path(f"/proc/{pid}/cmdline").read_bytes()
+            after = Path(f"/proc/{pid}/stat").read_bytes().rsplit(b")", 1)[1].split()[19]
+            uptime = float(Path("/proc/uptime").read_text().split()[0])
+            age = int(uptime - int(before) / os.sysconf("SC_CLK_TCK"))
+        except (OSError, IndexError, ValueError, StopIteration):
+            unknown += 1
+            continue
+        # Still a vite server now (a process may exec another program and keep its pid and start time).
+        if not (len(argv) > 1 and os.path.basename(argv[0]) == "node" and re.search(r"/vite(\.js)?$", argv[1])
+                and "build" not in argv[2:]):
+            unknown += 1
+            continue
+        # exec'd during the sample (raw bytes compared): RSS and cgroup may describe another program. A cgroup path of
+        # "/" is a namespace root that hides any enclosing scope, so the scope is unknown there.
+        # Paths show the enclosing scope only from the initial cgroup namespace (the kernel's fixed inode); inside any
+        # other namespace a scope above its root is hidden. Every record must parse as id:controllers:/absolute-path.
+        lines = cgroup.splitlines()
+        records = [re.fullmatch(r"\d+:[^:]*:(/\S*)", line) for line in lines]
+        # The reader's namespace matters too: /proc/PID/cgroup is rendered relative to it.
+        if (raw != raw_after or cgroup_ns != "cgroup:[4026531835]" or reader_ns != "cgroup:[4026531835]"
+                or not lines or not all(records)):
+            unknown += 1
+            continue
+        paths = [m.group(1) for m in records]
+        scoped = any("devserver-" in p for p in paths)
+        if before != after or age <= hours * 3600:
+            unknown += before != after
+            continue
+        if not scoped:
+            old.append((pid, age, rss))
+    for pid, age, rss in old:
+        print(f"  dev server pid {pid} (age {age / 3600:.1f} h, {rss // 1024} MB)")
+    print(f"  {len(old)} candidates (older than {hours} h, confirmed outside devserver scopes) of {len(servers)} node dev servers;"
+          f" {unknown} with unknown scope")
+
+
+def positive_hours(text: str) -> float:
+    value = float(text)
+    if not 0 < value < float("inf"):
+        raise argparse.ArgumentTypeError("must be a positive number of hours")
+    return value
+
+
+CGROUP = Path("/sys/fs/cgroup")
+UNIT = re.compile(r"(?!.*\.slice$).+")  # any cgroup under a slice that is not itself a slice: a unit, a build step, a cgroupfs container
+
+
+def memory_current(path: Path) -> int | None:
+    try:
+        return int((path / "memory.current").read_text())
+    except (OSError, ValueError):
+        return None  # removed mid-scan, or no memory controller
+
+
+def cgroup_units(root: Path) -> list[tuple[Path, int | None, bool]]:
+    """(cgroup, memory.current, is_remainder) rows under root. A .scope, .service or container is an owner row. A slice, and a
+    unit holding slices (the user manager), is entered; memory it holds beyond its owners (page cache of exited units, early allocations)
+    is one remainder row. memory.current is None for an owner whose memory could not be read."""
+    rows: list[tuple[Path, int | None, bool]] = []
+    for child in sorted(p for p in root.iterdir() if p.is_dir()):
+        if child.name.endswith(".slice") or child.name == "docker" or (
+                re.fullmatch(r"user@\d+\.service", child.name)):
+            inner = cgroup_units(child)
+            rows += inner
+            total = memory_current(child)
+            rest = None if total is None else total - sum(used or 0 for _, used, _ in inner)
+            if rest and rest > 0 and child.name != "docker":
+                rows.append((child, rest, True))
+        elif UNIT.search(child.name):
+            rows.append((child, memory_current(child), False))
+    return rows
+
+
+def unit_pids(unit: Path) -> list[int]:
+    pids = []
+    for procs in unit.rglob("cgroup.procs"):
+        try:
+            pids += [int(x) for x in procs.read_text().split()]
+        except (OSError, ValueError):
+            pass  # the cgroup was removed mid-scan
+    return pids
+
+
+def container_names() -> dict[str, str]:
+    """Full container id -> name from one docker ps call (a label only); empty when docker is not usable."""
+    out = soft("docker", "ps", "--no-trunc", "--format", "{{.ID}}\t{{.Names}}") if shutil.which("docker") else None
+    return dict(line.split("\t", 1) for line in (out or "").splitlines() if "\t" in line)
+
+
+def pid_age_hours(pid: int, uptime: float, ticks: int) -> float | None:
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_bytes()
+        return max(0.0, uptime - int(stat[stat.rindex(b")") + 2:].split()[19]) / ticks) / 3600
+    except (OSError, ValueError, IndexError):
+        return None  # the process exited mid-scan
+
+
+def print_memory_report(old_hours: float, top: int = 15) -> None:
+    """List-only: host memory totals, then the top cgroup units by the kernel's own memory.current, with age flags."""
+    try:
+        kb = {k: int(v.split()[0]) for k, v in (l.split(":", 1) for l in Path("/proc/meminfo").read_text().splitlines())}
+    except (OSError, ValueError):
+        print("  memory report unavailable: /proc/meminfo")
+        return
+    print(f"🧠 memory: total {kb['MemTotal'] // 1024:,} MiB, available {kb['MemAvailable'] // 1024:,} MiB, "
+          f"swap used {(kb['SwapTotal'] - kb['SwapFree']) // 1024:,} MiB")
+    if not (CGROUP / "cgroup.controllers").exists():
+        print("  memory by owner needs cgroup v2")
+        return
+    uptime, ticks, names, rows = float(Path("/proc/uptime").read_text().split()[0]), os.sysconf("SC_CLK_TCK"), container_names(), []
+    every = cgroup_units(CGROUP)
+    found = [r for r in every if r[1] is not None]
+    unmeasured = len(every) - len(found)
+    for unit, used, remainder in found:
+        pids = [] if remainder else unit_pids(unit)
+        ages = [a for pid in pids if (a := pid_age_hours(pid, uptime, ticks)) is not None]
+        rel = unit.relative_to(CGROUP).parts
+        cid = re.fullmatch(r"(?:docker-)?([0-9a-f]{64})(?:\.scope)?", unit.name)
+        label = f"docker:{names[cid[1]]}" if cid and cid[1] in names else f"docker:{cid[1][:12]}" if cid else unit.name
+        rows.append((used, rel, label, remainder, len(pids), max(ages, default=None)))
+    shown = []
+    for used, rel, label, remainder, procs, age in rows:
+        twins = [r for r in rows if r[2] == label and r[3] == remainder]
+        depth = next((d for d in range(1, len(rel) + 1) if len({r[1][-d:] for r in twins}) == len(twins)), len(rel))
+        name = label if len(twins) == 1 or label.startswith("docker:") else "/".join(rel[-depth:])
+        shown.append((used, "/".join(rel), name + (" (unattributed)" if remainder else ""), procs, age))
+    rows = shown
+    print(f"  {'owner':64} {'procs':>5} {'mem MiB':>8} {'oldest h':>9}  flags")
+    for used, _, label, procs, age in sorted(rows, key=lambda r: (-r[0], r[1]))[:top]:
+        flag = f"older than {old_hours:g}h" if age is not None and age > old_hours else ""
+        print(f"  {label:64} {procs:>5} {used // 1048576:>8,} {'-' if age is None else f'{age:.1f}':>9}  {flag}")
+    print(f"  ({sum(not r[2].endswith('(unattributed)') for r in rows)} owners, {sum(r[2].endswith('(unattributed)') for r in rows)} unattributed slice remainders; kernel memory.current per cgroup unit, includes page cache; {unmeasured} without memory.current; nothing is stopped)")
 
 
 def optional_rows(ref: str, args: argparse.Namespace, issues: list[dict] | None) -> dict[str, int]:
@@ -409,12 +568,12 @@ def main() -> None:
     parser.add_argument("--baseline-glob", help="git pathspec of CI ratchet files, one tolerated failure per line")
     parser.add_argument("--guidance-file", default="AGENTS.md", help="always-loaded agent guidance file whose tokens are reported")
     parser.add_argument("--review-label", help="issue label meaning 'waiting for a human', counted when given")
-    parser.add_argument("--reap-browsers-older-than", type=float, metavar="HOURS",
-                        help="list agent-browser Chrome processes older than HOURS and exit; add --yes to terminate them")
-    parser.add_argument("--yes", action="store_true", help="with --reap-browsers-older-than: really terminate")
+    parser.add_argument("--list-browsers-older-than", type=float, metavar="HOURS",
+                        help="list agent-browser Chrome and node dev-server processes older than HOURS and exit (listing only)")
+    parser.add_argument("--memory-old-hours", type=positive_hours, default=6, help="flag memory owners older than this many hours (default 6)")
     args = parser.parse_args()
-    if args.reap_browsers_older_than is not None:
-        reap_browsers(args.reap_browsers_older_than, args.yes)
+    if args.list_browsers_older_than is not None:
+        list_stale_browsers(args.list_browsers_older_than)
         return
     ref = args.ref or default_ref()
     soft("git", "fetch", "-q", "--no-recurse-submodules", "origin")
@@ -422,6 +581,7 @@ def main() -> None:
     issues = open_issues()
     roots = tuple(r for r in args.code_roots.split(",") if r)
     daemons, browsers = agent_browser_processes()
+    servers = dev_server_processes()
     stale_cutoff = 6 * 3600  # a browser older than any legitimate run is a leak; the reaper takes its own limit
     now = {
         **count_code(ref, roots, detail),
@@ -434,6 +594,10 @@ def main() -> None:
         "agent_browser_daemons": len(daemons),
         "agent_browser_chrome": len(browsers),
         "agent_browser_chrome_over_6h": sum(age > stale_cutoff for _, age in browsers),
+        # Detached vite servers with no owner leak the same way; one box once held 110 of them (25 GB).
+        "node_dev_servers": len(servers),
+        "node_dev_servers_over_6h": sum(age > stale_cutoff for _, age, _ in servers),
+        "node_dev_servers_rss_mb": sum(rss for _, _, rss in servers) // 1024,
     }
     if args.tree:
         now["collected_test_cases"] = collected_cases(args.tree)
@@ -442,6 +606,7 @@ def main() -> None:
     for key, value in now.items():
         delta = value - before[key] if key in before else None
         print(f"  {key:28} {value:>9,}" + (f"  ({delta:+,})" if delta else ""))
+    print_memory_report(args.memory_old_hours)
     if detail is not None:
         print_detail(detail, issues)
     args.state.parent.mkdir(parents=True, exist_ok=True)

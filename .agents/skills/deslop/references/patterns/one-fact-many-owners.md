@@ -52,7 +52,7 @@ Why it arises:
 2. The search covered one side of a boundary. The other side (the upstream the code consumes, vendored or generated code) kept its copy.
 3. A surface was left out of the list with no reason, and nobody asked for one.
 4. Only the values were shared. Each component still wrote its own rule that reads them, so a new component can still write a new copy.
-5. Nothing fails when a new copy appears.
+5. The copy came back, and nothing failed (see step 3 of the repair below).
 
 Find it:
 1. Grep both sides of every boundary: the downstream code, the upstream it consumes, and any generated or vendored code.
@@ -62,7 +62,7 @@ Find it:
 Repair, on top of "owner first" above:
 1. Shared values (a token or table) are enough when every consumer reads them and makes no decision of its own. Require one component or function only where consumers still re-decide the same thing, for example each writes its own card rule that combines the tokens. Then one card component that reads the tokens beats ten card rules that each read them.
 2. Delete every copy in the same change, or list it as `excluded: <surface>, <reason>`. No reason means it is not excluded; it is still to do. An exclusion without a reason is an unfinished consolidation.
-3. Add a guard that fails when a new copy is written outside the owner: a lint rule or a check script (for example, no literal glow value outside the token file).
+3. Prefer a shape that leaves nothing to copy: one component instead of ten, a type instead of a string. A check that fails on a new copy (a lint rule, a script) earns its upkeep only when the copy has come back before, or when somebody asked for it.
 4. Report the owner count before and after. The goal is one. If it is more, each extra owner has a reason in the list.
 
 Related principles:

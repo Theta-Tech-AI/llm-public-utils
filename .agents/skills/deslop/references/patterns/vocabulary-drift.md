@@ -22,6 +22,12 @@ Here the set that gets repeated is the list of fields of a record.
 
 When someone adds a field, the code still runs, and the new field is silently dropped at the one list nobody updated. Count the places that list the fields and compare them. Build the copies from the one definition (for example with `dataclasses.replace`), or arrange it so that a missing field is an error.
 
+## Variant: the hand-written list of members
+
+Here one place lists by hand what another place already holds: the tables to back up, the tools an agent has, the files that a build must copy.
+
+When someone adds a member, nothing fails. The backup misses the new table, and the check says that all is well. Ask where the members live, and read them from there: the catalog of the database, the registry, the folder. When a list by hand cannot be avoided, step 3 of [the partial consolidation](one-fact-many-owners.md#variant-the-partial-consolidation) says when a test that compares it with the real members is worth its upkeep.
+
 ## Why it arises
 
 Strings cross every boundary for free, so each layer typed its own copy. A new member is added where the author looked and nowhere else.

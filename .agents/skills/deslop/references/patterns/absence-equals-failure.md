@@ -36,6 +36,17 @@ Different things went wrong, and the code reports all of them with one message. 
 
 Read the `except` (or `catch`) line and list every error it can catch. Then read the message. If the list is longer than the message admits, that is the finding. Either catch only the error the message names, or check which error it was and report each one truthfully. The caller cannot fix a problem it was told was a different problem.
 
+## Variant: a cut list that looks complete
+
+A function returns at most fifty rows. There were seventy, and nothing in the answer says so. The caller reads fifty rows as *all rows*, so "not in the list" becomes "does not exist".
+
+- A search for a company returns the first two hundred names by alphabet, and everything of a later name is gone.
+- A model gets "all open gaps", which are the first eight, and writes that there are eight.
+- A page loads one hundred documents and shows no sign that more exist.
+- A text is cut at 700 characters, in the middle of a sentence.
+
+Look for `[:N]`, `LIMIT n`, `top_k` and `max_…` whose result leaves the function without a second value. Then ask what the caller does when something is missing from it. A limit is often right; the silence is the fault. Filter before you cut, and say beside the items that more exist: `truncated` (read one row more than you return), a next cursor, or a total when you know it. Let a page say "the first 50". A worker that takes ten jobs and comes back for the rest needs none of this.
+
 ## Why it arises
 
 An error once crashed a page, so someone wrapped the call. The wrapper's fallback happened to be the empty value.
