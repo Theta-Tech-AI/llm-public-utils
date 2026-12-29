@@ -64,7 +64,7 @@ Watch the screenshot folders. Each time new shots land, send them to the user in
 
 ## 5. 📒 Fold back
 
-Collect every agent's "Findings for the skill" lines into [findings.md](findings.md) under the campaign's date. Then promote:
+At each accepted batch, record verified findings for the campaign date in [findings.md](findings.md). Add research that changes the active brief while page agents can use it. Tell active agents which reference changed. Promote repeated findings when the evidence supports them:
 
 - a fault class that two or more pages hit → a rule in [checklist.md](checklist.md) or a sharper threshold;
 - a fix that worked twice → a pattern in [fixes.md](fixes.md);
@@ -73,3 +73,9 @@ Collect every agent's "Findings for the skill" lines into [findings.md](findings
 - a research source that changed a fix → [research.md](research.md).
 
 Keep findings provider-neutral here (the framework and the fault, not the product); product-specific rules go into the project's own design file.
+
+## 6. 🧹 Clean up after each batch
+
+At each batch handoff and at session end, use the repository [cleanup skill](../../cleanup/SKILL.md) for the campaign artifacts. Measure disk use before and after. Close browser sessions and stop preview servers whose owners have finished. Keep a matched before-and-after pair for every accepted change and keep captures linked from reports, issues, or pending hosted checks.
+
+Preview removals first. For a duplicate capture, verify that the retained copy is byte-identical and that the extra path has no references. For an obsolete build or dependency directory, confirm that it is reproducible and that no active preview uses it. Report the space recovered and any large artifact still in use.

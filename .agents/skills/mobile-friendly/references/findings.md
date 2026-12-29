@@ -4,6 +4,31 @@
 
 Keep entries provider-neutral: the framework and the fault, not the product or its domain.
 
+## 2026-12 · The same app, every page from its route table, then on a deployed site with real data
+
+- **Many pages, one fault: the frame** — bars took 14 to 36 % of the height on 64 of 81 pages: two fixed rows at the top, two at the foot, and hundreds of lines of page rules that restyled a shared header — one header owner for the phone, one bar per side, the page scrolls with its header — probe `barsOverShare`, which counts the shell's own rows outside the scroller
+- **A list of pages kept by hand misses pages** — the record pages were never probed — read the pages from the app's route table and stop on a route parameter with no sample → promoted to [loop.md § 3](loop.md#3--probe)
+- **A fault named by its CSS class has no owner** — nobody knew which component to change — `window.__mobileProbeOwner` adds the component to each name; then one table by owner
+- **A probe with false alarms is not a gate** — a button on a card whose link fills the card, text that passes under a bar, a citation number, a decoration cut on purpose, two full-size rows that touch — correct the probe first, then count
+- **Real data finds what fixtures hide** — a clean local sweep, then five faults on the deployed site: table rows whose names had shrunk to nothing beside their tags, a page number cut to one letter, paragraphs set to the right by a shared card layout — sweep once more with real records after the deploy — caught by screenshots
+- **The box moves while a person types** — a counter and a notice above the field left and came back with each autosave, 114 px each time — keep their room while they are hidden and let the browser anchor the scroll — caught by logging the focused field's top during a save
+- **Arrival opens a help bubble** — the page focused the first button of the step, which was the help mark — focus the answer's own control; on a touch screen focus the step, because a text box opens the keyboard — caught by screenshot
+- **A pinned row hides with the keyboard, and with it "not saved"** — the row freed its height for typing — keep it only while a change is not saved, with the words alone on it → promoted to [checklist M6](checklist.md)
+- **A phone held sideways is still a phone** — a panel chose sheet or popover by width alone and opened as a small popover at 844 x 390 — ask the shell's one rule (narrow, or short with a touch pointer), and give the short sheet up to 90 % of the height
+- **Controls drawn over a map** — zoom buttons stood over the lowest card, because a phone's canvas has no empty corner — a row under the canvas
+- **A row that measures itself while it is squeezed** — a label change left four buttons where two fit — measure the neighbours at their own width too, with the shrinking switched off
+- **A shared scroller outlives its page** — once the shell scrolls, the next page opens half-way down — set it to the top when the address changes, before the new page restores its own place
+
+## 2026-11 · Short screens with enlarged text (320 x 500 and 568 x 260 at 200 %)
+
+- **The first screen goes to repeated chrome** — a parent link that wraps, a title over three lines, totals and filters in boxes of their own — one compact row for the parent, the title and the main action; the rest in one named menu
+- **The action that repairs an error starts below the fold** — a long message stood above Retry — a short message with its action in the page's action place; the details behind a disclosure
+- **An opened detail starts outside its panel** — a tool's input, a source's error, a restored row — scroll its first line into the panel's own scroller, and leave part of the control that opened it in view
+- **Enlarged text doubles rem-based buttons** — an 88 px button took a second row — keep the hit area at 44 px and let only the words grow
+- **A word splits beside a decoration** — a chevron, a switch track or a pill's padding left too little width for one word — a fixed slot for the decoration, the rest for the label; measure the line boxes of each word
+- **Focus falls to the page** — a button that disappears after its action (Load more, Add row, Cancel) — move the focus to what the action brought
+- **A sheet repeats the page** — a guide and a card inside the sheet brought a second set of headings and controls — one surface, one job → promoted to [checklist M13](checklist.md)
+
 ## 2026-11 · Round 2: the same app re-run with the v3 skill, 8 lanes
 
 - **Base rules paid off** — the lanes deleted 11 per-instance rules (size bumps, field sizes, per-host insets, overflow hides) that the base rules now cover; lint findings fell 45 → 27 → promoted to [fan-out.md § integrate](fan-out.md#4--integrate-then-check-parity), [fixes.md](fixes.md#-text-and-inputs)

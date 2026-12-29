@@ -1,6 +1,6 @@
 ---
 name: mobile-friendly
-description: "Make every page of a web app work on a phone: research current mobile practice on the web, inventory the pages, give each page its own agent with a private local preview server (edit to screen in about a second), render it at phone widths in an agent browser, measure it with a probe (sideways overflow, overlaps, tap targets, text and input sizes, left edges, sticky bars), critique the screenshot, fix, re-shoot and loop until clean, send the user every screenshot as it is taken, then fold what the campaign found back into this skill. Use when the user says mobile friendly, responsive, phone layout, small screen, it breaks on my phone, test on mobile, or asks to fan out over pages for a layout pass."
+description: "Make every page of a web app work on a phone: research current mobile practice on the web, inventory the pages, give each page its own agent with a private local preview server (edit to screen in about a second), render it at phone widths in an agent browser, measure it with a probe (sideways overflow, overlaps, tap targets, text and input sizes, left edges, sticky bars), critique the screenshot, fix, re-shoot and loop until clean, send the user every screenshot as it is taken, then update the skill with verified findings as the campaign runs. Use when the user says mobile friendly, responsive, phone layout, small screen, it breaks on my phone, test on mobile, or asks to fan out over pages for a layout pass."
 ---
 
 # Mobile friendly: design the phone layout on purpose
@@ -12,7 +12,7 @@ Two instruments, used together on every iteration:
 | Instrument | Catches | Misses |
 |------------|---------|--------|
 | 📸 **Screenshot** (agent browser, phone viewport) | first screen, hierarchy, crowding, awkward wraps, empty bands, a fold that hides the main content | a 40 px target that looks fine, an 11 px label, a 2 px overflow, a 15 px input that zooms on iOS |
-| 📏 **Probe** ([`scripts/mobile-probe.js`](scripts/mobile-probe.js)) | sideways overflow (document and the app's own scroll container) and its outermost cause, overlapping boxes, targets under 44 px or closer than 8 px, text under 12 px, body text under 16 px, inputs under 16 px, left-edge histogram, fixed/sticky bar share, truncation, `100vh`, blocked zoom | anything about meaning, order or taste; what is below the fold of a page that scrolls inside a container |
+| 📏 **Probe** ([`scripts/mobile-probe.js`](scripts/mobile-probe.js)) | sideways overflow (document and the app's own scroll container) and its outermost cause, overlapping boxes, targets under 44 px or crowded, text under 12 px, body text under 16 px, inputs under 16 px, left-edge histogram, fixed/sticky bar share, truncation, `100vh`, blocked zoom | anything about meaning, order or taste; what is below the fold of a page that scrolls inside a container |
 
 ## 🔁 The campaign
 
@@ -26,7 +26,8 @@ Two instruments, used together on every iteration:
 | 5 | 📸 **Show the user** every screenshot as it lands, in the chat, as images ([loop.md § show](references/loop.md#-show-the-user)) | coordinator | the user has seen each page's before, each iteration, and its after |
 | 6 | 🔗 **Integrate** on localhost: merge, typecheck, delete the per-instance rules the base rules now cover, re-probe every page | coordinator | one table, every page, every count, before → after |
 | 7 | ☁️ **Parity check** on the deployed environment: same pages, same widths, same probe | coordinator | cloud matches localhost; any difference is a finding |
-| 8 | 📒 **Fold back** findings into [findings.md](references/findings.md), then promote ([fan-out.md § fold back](references/fan-out.md#5--fold-back)) | coordinator | the skill knows what the campaign learned |
+| 8 | 📒 **Update the skill as work lands** ([fan-out.md § fold back](references/fan-out.md#5--fold-back)) | coordinator | verified findings and research are available to later workers |
+| 9 | 🧹 **Clean up at each batch handoff** ([fan-out.md § cleanup](references/fan-out.md#6--clean-up-after-each-batch)) | coordinator | retired previews are stopped, matched evidence is kept, and reclaimed disk space is recorded |
 
 **Localhost is where the work happens; the cloud only confirms.** The loop needs the time from edit to screenshot to be milliseconds, at worst a few seconds: a hot-reload dev server on the same machine. A deploy takes minutes to an hour, so it is never part of the loop; it is the last step, to prove the deployed app looks the same.
 

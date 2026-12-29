@@ -32,13 +32,29 @@ agent-browser --session <s> set viewport <w> 844 2
 agent-browser --session <s> screenshot <dir>/<page>-<w>-<theme>-i<n>.png
 ```
 
-- **Name every shot in order** (`i0` before, `i1` after the first fix, …) and keep every one: the user watches them.
-- Read every image (open the PNG). One state per image: never a collage.
+- **Name every shot in order** (`i0` before, `i1` after the first fix, …). Keep the shots while the review is active so the user can follow it.
+- Test 200% text with an actual text-size setting or by setting the root font size to 200% on a fresh page. A device pixel ratio of 2 makes an image sharper and leaves CSS text size alone. Set the scale before opening the state under test. Confirm the computed size in each capture path, including a drawer or sheet replay that exits early. Keep the same scale for the before and after images.
+- Read every image (open the PNG). One state per image: never a collage. Match route, record, interaction state, width, text scale, and theme in each comparison. Wait for the loaded element in both shots.
+- Count a change only after the screenshot and the interaction check show the intended improvement. Record no-change flow checks separately. Extra sizes and themes strengthen the evidence for a change.
+- At the end of each release batch, keep the matched before and after images for accepted changes, the hosted screenshots, and the interaction results. Keep images still linked from an active issue or needed for an open comparison. In the next cleanup pass, remove old captures from finished runs that duplicate this evidence. Run this check after each verified batch and before starting the next one. Preview the count and size first, verify the retained files after removal, and report the reclaimed space. Stop finished preview servers and close their browser sessions in the same pass.
+- For a first-screen action, check its full bounds before any click helper can scroll it into view. Wait for the populated row or card first. Tap the original screen coordinates and check the destination and Back. A partly clipped action can pass a center hit test.
 - **Below the fold:** only the viewport can be hit-tested. Walk the page from the top: set `window.__mobileProbeSeen = null`, probe, scroll the probe's `scroller` down by one screen minus 64 px minus the height of the fixed bars (the stops overlap, so a control cut at one edge is whole at the next), probe again, and stop when its `scrollTop + clientHeight` reaches `scrollHeight`. The probe keeps the coverage across runs in the page: `coverage.unseen` must then hold only controls cut by the time budget (`sampling.incomplete`, `sampling.unsampledList.budget`) or off to the side; re-probe those with the page root narrowed to their section.
 - Cover the states a phone user meets: loaded, empty, long names, an open dialog or sheet, the menu drawer open, a form field focused. Both themes when the app has two (`agent-browser set media dark|light`, or the app's own toggle).
-- After a style change, give the dev server a second before the shot; the first shot can still show the old layout.
+- For actions that scroll or restore a reading position, capture both default and reduced motion. Check that the target is visible and can receive a tap after the scroll finishes or the panel closes. Repeat at 200% text in a short viewport.
+- For a sheet with two entry points, open it from both. A toolbar button should expose the sheet title and the start of its content. An in-document anchor should focus its own passage and show the first line inside the sheet body. Compare the focused target bounds with the visible body bounds after the opening animation settles, then close the sheet and check the exact control that takes focus.
+- For an inline disclosure, capture the view as soon as it opens. Then scroll as a user would and check that the same control closes it. A script that first scrolls the disclosure into view can put its toggle under a sticky header and give a false result.
+- For a list that filters as you type, open a result before the filter reaches the address. On Back, check the text, the number of results, and the position of the exact result. Use Forward, go Back again, and change the text to check the next search. Repeat with a committed filter. If the same record also appears in a recent-items row, check that the restored position belongs to the filtered list. [React Router scroll restoration](https://reactrouter.com/api/components/ScrollRestoration)
+- For filters or menus that must stay open during a swipe, use a touch gesture and check that a choice still responds afterward. Assigning `scrollTop` directly skips the pointer events that can close the surface.
+- If an action moves at a breakpoint, use its actual entry point at each width. For example, open the desktop status control before looking for Activity when the phone puts Activity in the draft itself.
+- When a fixture simulates the keyboard, exercise both a shorter layout viewport and a shorter visual viewport with the layout height held steady. Test the visual viewport with zero offset and with a pan. Wait for the app to apply the new height, then check the focused field and dismissal target against the visible area.
+- For focus, viewport, and sheet defects reported on iPhone, replay the same localhost fixture in WebKit when available. Record the browser engine. Verify the software keyboard, browser chrome, and safe-area behavior on a real device when the change depends on them.
+- For a clipped status label, replay the exact displayed words and the response fields that produce them. A pill can fit while its inner label still clips. Check the text bounds inside the label as well as the outer pill.
+- For a rejected form submission, wait for the pending state to end. Check that the error is shown and the field can take focus and accept a correction. Try the Cancel action with touch.
+- After a style change, wait for the changed control or computed style before taking the after screenshot. For a failed experiment, keep the capture and record what stayed wrong.
 
 ## 3. 📏 Probe
+
+Before and after a change to a shared part, probe every page, not yours only. A sweep takes the pages from the app's own route table, so no page is forgotten, and stops on a route parameter that has no sample. It prints the faults by page and by owning component (`window.__mobileProbeOwner`) and ends with an error while one is left. Give a page with many controls more sampling time (`window.__mobileProbeBudget`).
 
 ```bash
 agent-browser --session <s> eval "window.__mobileProbeRoot='<page container selector>'; $(cat <skill>/scripts/mobile-probe.js)"
@@ -62,7 +78,7 @@ Read `counts` first, then the lists:
 - `letterColumn`, `splitWords`, `unnamedControls`, `repeatedHeading`, `squeezedScroller` name faults a screenshot shows but the older checks missed; judge each one.
 - `ms` is the run time; sampling stops after a budget (about 1 s) on very heavy pages.
 
-The probe cannot see touch emulation: `agent-browser set device` sets the user agent and pixel ratio but not touch, so `(any-pointer: coarse)` is false.
+`agent-browser set device` sets the user agent and pixel ratio but not touch, so `(any-pointer: coarse)` is false; [harness.md § driver traps](harness.md#driver-traps-agent-browser-027) shows how to start a browser with a touch pointer.
 
 ## 4. 🔍 Critique
 
