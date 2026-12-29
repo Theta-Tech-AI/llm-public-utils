@@ -325,13 +325,13 @@
     return v;
   };
   // The element and those of its ancestors that can clip it: a fixed box is clipped only from its containing block up.
-  const HOLDS = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective"];
+  const HOLDS = ["transform", "translate", "rotate", "scale", "filter", "backdrop-filter", "perspective"];
   const clippers = (e) => {
     const out = [];
     let free = false;
     for (let p = e; p && p !== document.body; p = p.parentElement) {
       const cs = style(p);
-      if (HOLDS.some((prop) => (cs[prop] || "none") !== "none") || /paint|layout|strict|content/.test(cs.contain) || /transform|translate|rotate|scale|filter|perspective/.test(cs.willChange)) free = false;
+      if (HOLDS.some((prop) => (cs[prop] || "none") !== "none") || /paint|layout|strict|content/.test(cs.contain) || cs.willChange.split(/,\s*/).some((prop) => HOLDS.includes(prop))) free = false;
       if (!free) out.push(p);
       if (cs.position === "fixed") free = true;
     }
@@ -709,7 +709,9 @@
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     let split = null;
     for (let n = walker.nextNode(); n && !split && !late(); n = walker.nextNode()) {
-      if (readerOnly(n.parentElement) || hiddenVisually(n.parentElement)) continue;
+      let holder = n.parentElement;
+      while (style(holder).display === "contents") holder = holder.parentElement; // it paints, with no box of its own
+      if (!shown(holder) || hiddenVisually(holder)) continue;
       for (const m of n.textContent.matchAll(/\S+/g)) {
         if (late()) break;
         if (m[0].length > 24 || /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(m[0])) continue; // CJK may break between any two characters
@@ -906,7 +908,7 @@
   // Elements become readable names only for the lists that are printed.
   const named = (list) => list.slice(0, LIMIT).map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v instanceof Element ? name(v) : v])));
   // Coverage across the scroll stops of one walk. Another layout, scope or page is another walk: what was whole there proves nothing here.
-  const walkOf = [W, H, style(doc).fontSize, style(document.body).backgroundColor, style(document.body).color, rootSelector, location.href].join("|");
+  const walkOf = [W, H, style(doc).fontSize, rootSelector, location.href].join("|");
   if (!(window.__mobileProbeSeen instanceof WeakSet) || window.__mobileProbeWalk !== walkOf) {
     [window.__mobileProbeSeen, window.__mobileProbeWhy, window.__mobileProbeWalk] = [new WeakSet(), new WeakMap(), walkOf];
   }
