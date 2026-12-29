@@ -4,14 +4,14 @@
 
 Keep entries provider-neutral: the framework and the fault, not the product or its domain.
 
-## 2026-12 · The same app, every page from its route table, then on a deployed site with real data
+## 2026-12 · A business app with about eighty routes: every page from its route table, then a deployed site with real data
 
-- **Many pages, one fault: the frame** — bars took 14 to 36 % of the height on 64 of 81 pages: two fixed rows at the top, two at the foot, and hundreds of lines of page rules that restyled a shared header — one header owner for the phone, one bar per side, the page scrolls with its header — probe `barsOverShare`, which counts the shell's own rows outside the scroller
+- **Many pages, one fault: the frame** — bars took 14 to 36 % of the height on most pages: two fixed rows at the top, two at the foot, and hundreds of lines of page rules that restyled a shared header — one header owner for the phone, one bar per side, the page scrolls with its header — probe `barsOverShare`, which counts the shell's own rows outside the scroller
 - **A list of pages kept by hand misses pages** — the record pages were never probed — read the pages from the app's route table and stop on a route parameter with no sample → promoted to [loop.md § 3](loop.md#3--probe)
 - **A fault named by its CSS class has no owner** — nobody knew which component to change — `window.__mobileProbeOwner` adds the component to each name; then one table by owner
 - **A probe with false alarms is not a gate** — a button on a card whose link fills the card, text that passes under a bar, a citation number, a decoration cut on purpose, two full-size rows that touch — correct the probe first, then count
 - **Real data finds what fixtures hide** — a clean local sweep, then five faults on the deployed site: table rows whose names had shrunk to nothing beside their tags, a page number cut to one letter, paragraphs set to the right by a shared card layout — sweep once more with real records after the deploy — caught by screenshots
-- **The box moves while a person types** — a counter and a notice above the field left and came back with each autosave, 114 px each time — keep their room while they are hidden and let the browser anchor the scroll — caught by logging the focused field's top during a save
+- **The box moves while a person types** — a counter and a notice above the field left and came back with each autosave, over 100 px each time — keep their room while they are hidden and let the browser anchor the scroll — caught by logging the focused field's top during a save
 - **Arrival opens a help bubble** — the page focused the first button of the step, which was the help mark — focus the answer's own control; on a touch screen focus the step, because a text box opens the keyboard — caught by screenshot
 - **A pinned row hides with the keyboard, and with it "not saved"** — the row freed its height for typing — keep it only while a change is not saved, with the words alone on it → promoted to [checklist M6](checklist.md)
 - **A phone held sideways is still a phone** — a panel chose sheet or popover by width alone and opened as a small popover at 844 x 390 — ask the shell's one rule (narrow, or short with a touch pointer), and give the short sheet up to 90 % of the height
@@ -29,7 +29,7 @@ Keep entries provider-neutral: the framework and the fault, not the product or i
 - **Focus falls to the page** — a button that disappears after its action (Load more, Add row, Cancel) — move the focus to what the action brought
 - **A sheet repeats the page** — a guide and a card inside the sheet brought a second set of headings and controls — one surface, one job → promoted to [checklist M13](checklist.md)
 
-## 2026-11 · Round 2: the same app re-run with the v3 skill, 8 lanes
+## 2026-11 · Round 2: the app of the first campaign again, with the v3 skill, 8 lanes
 
 - **Base rules paid off** — the lanes deleted 11 per-instance rules (size bumps, field sizes, per-host insets, overflow hides) that the base rules now cover; lint findings fell 45 → 27 → promoted to [fan-out.md § integrate](fan-out.md#4--integrate-then-check-parity), [fixes.md](fixes.md#-text-and-inputs)
 - **Probe false positives** (6 of 8 lanes) — `crowded` read an 8.0 px gap as 7; a `tabindex` tooltip trigger counted as a target; a 13 px pill counted as body text; `escapes` flagged hidden, scrolled, decorative and 2 px glyph-overhang cases; a sticky toolbar over scrolled text and an icon inside its own input counted as overlaps; a control cut by the scroller edge read as a small target; decoration and pan regions counted as `clipped` → probe v4

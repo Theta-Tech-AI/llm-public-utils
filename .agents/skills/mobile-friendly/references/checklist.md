@@ -28,7 +28,7 @@ Phone layout = below the app's tablet/desktop breakpoint (often 768 px). The com
 
 **M11. 🌀 Reflow and motion.** At 320 px nothing is clipped and nothing scrolls sideways except a named two-dimensional region. Never hide a fault with `overflow-x: hidden` on `html`/`body`: find the wide element and fix it. Drawers and sheets appear without sliding under `prefers-reduced-motion`. Hover is never the only way to reach something. 📏 `overflow` (the outermost wide element is the cause). — [WCAG 1.4.10], [WCAG 2.3.3]
 
-**M12. 📦 Text never escapes its box.** Correct code never lets content run past its container, at any width. One base rule, written once for the whole app: text containers break long tokens (`overflow-wrap: anywhere`; not on code or inputs), and grid and flex columns that hold text may shrink below their longest word (`minmax(0, 1fr)`, `min-width: 0`). A grid track and a flex item default to the min-content width, so a file name, id, hash or URL without break points otherwise widens the column past its card. 📏 `escapes`, `overflow`. — [MDN: overflow-wrap](https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap), [CSS Grid: min-content tracks](https://developer.mozilla.org/en-US/docs/Web/CSS/minmax)
+**M12. 📦 Text never escapes its box.** Correct code never lets content run past its container, at any width. One base rule, written once for the whole app: text containers break long tokens (`overflow-wrap: anywhere`; not on code or inputs, and `break-word` in table cells, where `anywhere` splits every word), and grid and flex columns that hold text may shrink below their longest word (`minmax(0, 1fr)`, `min-width: 0`). A grid track and a flex item default to the min-content width, so a file name, id, hash or URL without break points otherwise widens the column past its card. 📏 `escapes`, `overflow`. — [MDN: overflow-wrap](https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap), [CSS Grid: min-content tracks](https://developer.mozilla.org/en-US/docs/Web/CSS/minmax)
 
 **M13. 💬 Give a sheet one job at a time.** Use one surface and one visible item count. Put the title, short excerpt and relevant actions within reach on first open. Give long details one scroll region. When a form opens, give its field, Submit and Cancel priority. Restore the controls and focus when the form closes. Capture both states at the same phone size, then repeat at 200% text and a short keyboard viewport. Check that each action's hit area fits the visible scroll region. 📸
 
@@ -40,7 +40,7 @@ Answer each in writing, per width, before you call a page done. The expected ans
 
 1. 🥇 Is the first real content (first card, row or field) visible without scrolling? [yes]
 2. 👁️ Does the eye land first on the page's main thing? [yes]
-3. 🪧 Is the header one row, with page actions in one row below it, two at most? [yes]
+3. 🪧 Does the header take only the rows that it needs, with two page actions at most and the rest under "More" (M6)? [yes]
 4. 📐 Do all texts outside cards start at one x, and inside each card at one x? [yes]
 5. 👆 Can every control be hit with a thumb without touching its neighbour? [yes]
 6. 🔤 Is every text readable without zoom, and every name shown in full? [yes]

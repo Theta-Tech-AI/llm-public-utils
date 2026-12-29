@@ -3,17 +3,17 @@
 //   agent-browser --session <s> eval "$(cat .agents/skills/mobile-friendly/scripts/mobile-probe.js)"
 // The default root is the whole body, so the frame's own controls (the header) are judged. To judge one page and not the
 // shared frame, set a root first (it limits targets, text, edges, overlaps, escapes, clipped and the checks below;
-// page sideways scroll, overflow, bars and vhRules stay global; set it to '' to clear it). Run both: a page root such as
+// page sideways scroll, overflow, scrollRegions, bars, offscreenFixed and vhRules stay global; set it to '' to clear it). Run both: a page root such as
 // `main` hides the header's own crowding.
 //   agent-browser --session <s> eval "window.__mobileProbeRoot='main'; $(cat .agents/skills/mobile-friendly/scripts/mobile-probe.js)"
 // It returns JSON with these keys. Each list holds the worst offenders (at most LIMIT); `counts` holds the full totals.
 //   viewport        {w, h, dpr, coarse}
-//   root            {selector, found}: the scope in use
+//   root            {selector, found, modal}: the scope in use
 //   counts          one number per fault below, 0 is clean (distinctEdges and barsOverShare are a count and a share)
 //   overflow        outermost elements wider than a page scroller (the document or an app-shell scroll container)
 //   clipped         elements cut by an overflow hidden/clip ancestor (content the user cannot reach; judge each one)
-//                   Not judged: aria-hidden decoration, and what a pan viewport moves out of view ([data-pan-viewport],
-//                   role=application or a known map/graph library)
+//                   Not judged: aria-hidden decoration, and what a pan viewport moves out of view ([data-pan-viewport]
+//                   or a known map/graph library)
 //   scrollers       every scroll container found; page:true marks the ones that carry the page. Scroll the inner
 //                   page scroller to shoot below the fold: a full-page screenshot only shows its first screen
 //   scrollRegions   narrower regions that scroll sideways on purpose (they need a name and keyboard focus)
@@ -23,20 +23,23 @@
 //                   contenteditable. A tabindex alone (a tooltip trigger) is not one.
 //   sampling        {controls, sampled, covered, unsampled, points, incomplete, unsampledList}: which controls could be asked;
 //                   unsampledList is {above, below, side, budget, partial}; partial carries a reason (clipped-by-<ancestor>,
-//                   under-bar, pan-region): not whole at this stop, walk the page in overlapping stops (loop.md); incomplete names checks the deadline cut
+//                   cut-by-viewport, under-bar, pan-region): not whole at this stop, walk the page in overlapping stops (loop.md);
+//                   incomplete names the checks that the deadline cut: their count of 0 proves nothing
 //   crowded         controls whose hit areas come closer than MIN_GAP px (overlap counts as 0), or where a tap in the
 //                   MIN_TARGET square around one control's centre reaches the other. Not judged: a control that names its field
 //                   (aria-controls) or shares its label; two targets of MIN_TARGET or more both ways may touch (rows of a list,
 //                   items of a bar), but no hit area may take taps from the other's box; what passes under a bar between the
 //                   ends of the scroll
-//   overlaps        text over a control it is not inside, or two controls whose painted boxes cross (same exemptions as crowded)
+//   overlaps        text over the painted box of a control it is not inside, or two controls whose painted boxes cross (what passes
+//                   under a bar and a control in its field are not judged)
 //   escapes         text or a box that runs past the card or panel around it (a border, background or shadow) by over 2 px, any
 //                   side. A scroller (its own overflow) is the boundary: content in it is judged against a card inside it.
 //                   Not judged: visually hidden or aria-hidden elements; the box of an element against itself
 //   smallText       text under MIN_TEXT px
 //   smallBody       running text under MIN_BODY px: text in a p/li/dd/td/blockquote/figcaption whose whole text is over
 //                   40 characters, or any other element whose own text is over 40 characters. Not body: a label of 3 words or fewer, a pill or badge
-//                   (rounded to half its height, with a background or border) from 13 px up
+//                   (rounded to half its height, with a background or border) from 13 px up, a side note (small, role=note), or
+//                   the text of a pan viewport
 //   smallSecondary  short text (labels, captions) from MIN_TEXT up to MIN_SECONDARY px
 //   textSizes       histogram {px: number of text elements}
 //   smallInputs     form fields under MIN_INPUT px (iOS Safari zooms on focus)
@@ -54,12 +57,13 @@
 //                   that the fuller side (top or bottom) gives to them, list = each bar
 //   truncated       text cut by an ellipsis, a line clamp, or an overflow-hidden box of its own (even with no ellipsis)
 //   offscreenFixed  fixed or stuck elements that cross the viewport edge (they never widen the page, so overflow misses them)
-//   vhRules         CSS rules that use 100vh without a dvh/svh/lvh twin, on elements that exist now
+//   vhRules         CSS rules that use 100vh or 100lvh without a dvh or svh twin, on elements that exist now
 //   meta            {viewport, zoomBlocked, fitCover}
 //   scroller        the page scroller whose metrics follow: the innermost page scroller that really scrolls, or "document"
-//   coverage        {controls, seen, unseen, unseenList} over ALL controls in scope, across runs: each run adds the controls it
-//                   sampled to window.__mobileProbeSeen (a WeakSet); set it to null to reset. Scroll, run, repeat until
-//                   scrollTop + clientHeight >= scrollHeight; then coverage.unseen holds only budget, side and covered cases
+//   coverage        {controls, seen, unseen, unseenList} over ALL controls in scope, across the runs of one walk: each run adds the
+//                   controls it sampled to window.__mobileProbeSeen. It starts again by itself at another size, text size, theme,
+//                   root or address; set it to null after a change of the page's state. Scroll, run, repeat until scrollTop +
+//                   clientHeight >= scrollHeight; each one still unseen then says why
 //   scrollTop, scrollHeight, clientHeight   of that scroller: accumulate coverage across scroll stops until the bottom
 //   ms              run time of the probe in milliseconds
 // Method: tap size, crowding and overlaps are MEASURED, not read from boxes. For each control that touches the viewport
@@ -84,7 +88,7 @@
 // Without the hook, a page scroller is a scroll container that holds the main landmark or the h1; only if none does,
 // a container at least 90 % of the viewport wide and half as tall. A modal <dialog> limits targets, crowded and
 // overlaps to the top-most open one (root.modal names it). A custom modal that is not a <dialog> needs __mobileProbeRoot.
-// A clean page has every count at 0 except `edges` (a histogram to read) and `bars` (read the share).
+// What a clean page is: SKILL.md, "When is an agent happy?".
 // Thresholds follow WCAG 2.2 / Apple HIG / Material; change MIN_* only to match a project's own written rules.
 (() => {
   const MIN_TARGET = 44; // px, each side of a tap target's hit area
@@ -116,8 +120,8 @@
     if (!e || e === document.body) return false;
     let v = clipCache.get(e);
     if (v === undefined) {
-      const r = box(e);
-      v = ((r.width <= 1 || r.height <= 1) && /^(hidden|clip)$/.test(style(e).overflowX)) || readerOnly(e.parentElement);
+      const [r, cs, cuts] = [box(e), style(e), /^(hidden|clip)$/];
+      v = (r.width <= 1 && cuts.test(cs.overflowX)) || (r.height <= 1 && cuts.test(cs.overflowY)) || readerOnly(e.parentElement);
       clipCache.set(e, v);
     }
     return v;
@@ -145,13 +149,16 @@
     return true;
   };
   const shown = (e) => { let v = shownCache.get(e); if (v === undefined) shownCache.set(e, (v = isShown(e))); return v; };
-  const name = (e) => {
-    const id = e.id ? `#${e.id}` : "";
+  const tag = (e) => {
     const cls = typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+    return `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}${cls}`;
+  };
+  const name = (e) => {
     // <progress> and <meter> have a numeric value, so coerce before trimming.
     const label = String(e.getAttribute("aria-label") || e.innerText || e.value || "").trim().replace(/\s+/g, " ");
-    const owner = window.__mobileProbeOwner?.(e);
-    return `${e.tagName.toLowerCase()}${id}${cls}${label ? ` "${label.slice(0, 32)}"` : ""}${owner ? ` @${owner}` : ""}`;
+    let owner = "";
+    try { owner = window.__mobileProbeOwner?.(e); } catch { /* a bad hook names nobody */ }
+    return `${tag(e)}${label ? ` "${label.slice(0, 32)}"` : ""}${owner ? ` @${owner}` : ""}`;
   };
   const rect = (e) => {
     const r = box(e);
@@ -159,13 +166,6 @@
   };
   const all = [...document.body.querySelectorAll("*")];
   const decor = (e) => !!e.closest("[aria-hidden=true]"); // aria-hidden decoration is not content to judge
-  const pinnedCache = new Map();
-  // Inside a fixed or stuck bar. barEls leaves out a full-screen fixed shell, so scrolled text in an app shell is not "pinned".
-  const pinned = (e) => {
-    let v = pinnedCache.get(e);
-    if (v === undefined) { v = barEls.some((b) => b.e.contains(e)); pinnedCache.set(e, v); }
-    return v;
-  };
 
   // Scope: a root narrows the per-element checks; page scroll and bars always look at the whole page.
   const rootSelector = String(window.__mobileProbeRoot || "");
@@ -190,6 +190,8 @@
     pageList = scrollable.filter((e) => { const r = box(e); return r.width >= W * 0.9 && r.height >= H * 0.5; });
   }
   const pageScrollers = new Set(pageList);
+  // An app shell locks the document (overflow hidden on html or body): content taller than the screen does not make it move.
+  const docMoves = doc.scrollHeight > doc.clientHeight + 1 && ![doc, document.body].some((e) => /^(hidden|clip)$/.test(style(e).overflowY));
   const sideways = (s) => (s === doc
     ? Math.max(0, doc.scrollWidth - W)
     : /(auto|scroll)/.test(style(s).overflowX) ? Math.max(0, s.scrollWidth - s.clientWidth) : 0);
@@ -200,9 +202,10 @@
       .map((e) => ({ el: e, page: pageScrollers.has(e), scrollWidth: e.scrollWidth, clientWidth: e.clientWidth, scrollHeight: e.scrollHeight, clientHeight: e.clientHeight })),
   ].sort((a, b) => Number(b.page) - Number(a.page));
   // A narrower region that scrolls sideways on purpose (a table, a diagram) may hold wide content; the page may not.
-  // The keyboard scrolls it by its own focus or by that of a control inside.
+  // The keyboard scrolls it by its own focus or by that of a control inside that it can reach.
+  const REACHABLE = "a[href], button:enabled, input:enabled:not([type=hidden]), select:enabled, textarea:enabled, [tabindex]";
   const scrollRegions = all.filter((e) => shown(e) && scrollsX(e) && !pageScrollers.has(e))
-    .map((e) => ({ el: name(e), named: e.hasAttribute("aria-label") || e.hasAttribute("aria-labelledby"), focusable: e.tabIndex >= 0 || e.querySelector("a[href], button, input, select, textarea, [tabindex]") !== null }));
+    .map((e) => ({ el: name(e), named: ["aria-label", "aria-labelledby"].some((a) => e.getAttribute(a)?.trim()), focusable: e.tabIndex >= 0 || [...e.querySelectorAll(REACHABLE)].some((c) => c.tabIndex >= 0 && shown(c)) }));
 
   // Sideways overflow: for each element find its page scroller, and whether a region or a clipping ancestor decides.
   const classify = (e) => { // region:true means skip the element (a deliberate scroll region or a hidden holder)
@@ -223,8 +226,8 @@
     return { home: doc, cut };
   };
   // A declared pan viewport (a map, a graph canvas) moves its content on purpose. touch-action: none alone proves nothing
-  // (a draggable card has it): mark the viewport with [data-pan-viewport] or role=application, or use a known library viewport.
-  const PAN = "[data-pan-viewport], [role=application], .react-flow, .leaflet-container, .mapboxgl-map, .maplibregl-map, .ol-viewport";
+  // (a draggable card has it): mark the viewport with [data-pan-viewport], or use a known library viewport.
+  const PAN = "[data-pan-viewport], .react-flow, .leaflet-container, .mapboxgl-map, .maplibregl-map, .ol-viewport";
   // The pan viewport's own clip, or one around it; a card that clips its text inside a map is a fault.
   const panned = (e, by) => { const pan = e.closest(PAN); return pan !== null && by.contains(pan); };
   const wide = [];
@@ -257,18 +260,28 @@
   const pageBox = pageEl === doc || pageEl === document.scrollingElement ? { top: 0, bottom: H, height: H } : box(pageEl);
   const atTop = pageEl.scrollTop <= 1;
   const atEnd = pageEl.scrollTop + pageEl.clientHeight >= pageEl.scrollHeight - 1;
+  const stuck = (e, cs) => {
+    if (cs.position === "fixed") return true;
+    // A sticky box covers content only while it sits on the edge it sticks to.
+    let bound = { top: 0, bottom: H };
+    for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (style(p).overflowY !== "visible") { bound = box(p); break; }
+    const [t, b, r] = [parseFloat(cs.top), parseFloat(cs.bottom), box(e)];
+    return (!isNaN(t) && Math.abs(r.top - (bound.top + t)) <= 1) || (!isNaN(b) && Math.abs(bound.bottom - b - r.bottom) <= 1);
+  };
+  const isBar = (e) => /^(fixed|sticky)$/.test(style(e).position) && stuck(e, style(e));
   // Fixed to the frame while the page moves: outside the page scroller, or stuck inside it.
-  const floats = (e) => { for (let p = e; p && p !== document.body; p = p.parentElement) { if (p === pageEl) return false; if (/^(fixed|sticky)$/.test(style(p).position)) return true; } return pageEl !== doc && pageEl !== document.scrollingElement; };
+  const floats = (e) => { for (let p = e; p && p !== document.body; p = p.parentElement) { if (p === pageEl) return false; if (isBar(p)) return true; } return pageEl !== doc && pageEl !== document.scrollingElement; };
   // The page shows between its bars: what is stuck at the scroller's edges covers it.
   const view = { top: pageBox.top, bottom: Math.min(pageBox.bottom, H) };
-  const barAt = (y) => { const e = document.elementFromPoint(W / 2, y); return e !== null && pageEl.contains(e) && floats(e); };
+  const barAt = (y) => { const e = document.elementFromPoint(W / 2, y); return e !== null && !e.contains(pageEl) && floats(e); };
   while (view.top < H / 2 && barAt(view.top + 1)) view.top += 2;
   while (view.bottom > H / 2 && barAt(view.bottom - 2)) view.bottom -= 2;
   // What passes under a bar is beside its buttons only for that scroll position: judged at the end where the page rests against it.
   const passing = (a, b) => { const [fa, fb] = [floats(a), floats(b)]; if (fa === fb) return false; const [bar, page] = fa ? [a, b] : [b, a]; return box(bar).top < H / 2 ? !atTop : !atEnd; };
 
-  // Tap targets: a link inside running text is exempt (WCAG 2.5.8 inline exception).
-  const TAPPABLE = "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option], [role=combobox], [role=slider], [role=spinbutton], [role=textbox], [role=searchbox], [role=treeitem], [contenteditable=true]";
+  // Tap targets: a link inside running text is exempt (WCAG 2.5.8 inline exception), but it needs a name as any control does.
+  const EDITABLE = "[contenteditable]:not([contenteditable=false])";
+  const TAPPABLE = "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option], [role=combobox], [role=slider], [role=spinbutton], [role=textbox], [role=searchbox], [role=treeitem], " + EDITABLE;
   // An outer element of this kind activates the same thing as the control inside it.
   const CONTROL = "a[href], button, summary, label, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option]";
   // Inline only counts as prose when the parent holds real text besides its links, not a row of sibling links.
@@ -286,34 +299,45 @@
   const hitArea = (e) => (e.matches("input[type=checkbox], input[type=radio]")
     ? e.closest("label") || (e.id ? document.querySelector(`label[for="${CSS.escape(e.id)}"]`) : null) || e : e);
   const native = new Map(); // hit area -> the native control it stands for (a name is read from the control)
-  const tappable = [...tapScope.querySelectorAll(TAPPABLE)].filter((e) => !e.disabled).map((e) => { const a = hitArea(e); if (a !== e) native.set(a, e); return a; })
-    // A scroll region takes the keyboard's focus, not a tap.
-    .filter((e, i, list) => (e.matches(CONTROL) || e.matches("input, select, textarea") || !(e.matches(REGION) || scrollsX(e) || scrollsY(e))) && shown(e) && !inline(e) && list.indexOf(e) === i && !list.some((o) => o !== e && o.contains(e) && o.matches(CONTROL)));
+  const controls = [...tapScope.querySelectorAll(TAPPABLE)].filter((e) => !e.disabled).map((e) => { const a = hitArea(e); if (a !== e) native.set(a, e); return a; })
+    .filter((e, i, list) => shown(e) && list.indexOf(e) === i && !list.some((o) => o !== e && o.contains(e) && o.matches(CONTROL)));
+  const tappable = controls.filter((e) => !inline(e));
 
   // Bars: fixed and sticky ones, and the rows an app shell keeps outside the page scroller. Those at one side of the
   // screen may take only a small share of the height together (the union, not the sum).
-  const stuck = (e, cs) => {
-    if (cs.position === "fixed") return true;
-    // A sticky box covers content only while it sits on the edge it sticks to.
-    let bound = { top: 0, bottom: H };
-    for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (style(p).overflowY !== "visible") { bound = box(p); break; }
-    const [t, b, r] = [parseFloat(cs.top), parseFloat(cs.bottom), box(e)];
-    return (!isNaN(t) && Math.abs(r.top - (bound.top + t)) <= 1) || (!isNaN(b) && Math.abs(bound.bottom - b - r.bottom) <= 1);
-  };
   const shellRows = [];
-  // The page's own scroll container, also on a page short enough not to scroll.
+  // The page's own scroll container, also on a page short enough not to scroll. Where the document moves, the rows move with it.
   const frame = [...pageScrollers].sort((a, b) => depth(b) - depth(a))[0];
-  if (frame) for (let p = frame; p !== document.body && p.parentElement; p = p.parentElement) {
+  if (frame && !docMoves) for (let p = frame; p !== document.body && p.parentElement; p = p.parentElement) {
     for (const e of p.parentElement.children) if (e !== p && shown(e) && /^(static|relative)$/.test(style(e).position) && (box(e).bottom <= box(frame).top + 1 || box(e).top >= box(frame).bottom - 1)) shellRows.push(e);
   }
-  const barEls = [...all.filter((e) => shown(e) && /^(fixed|sticky)$/.test(style(e).position) && stuck(e, style(e))), ...shellRows]
+  const barEls = [...all.filter((e) => shown(e) && isBar(e)), ...shellRows]
     .map((e) => { const r = box(e); return { e, w: Math.min(r.right, W) - Math.max(r.left, 0), top: Math.max(r.top, 0), bottom: Math.min(r.bottom, H) }; })
     // A box covering the whole screen is an app shell or a backdrop, not a bar.
     .filter((b) => b.w > W * 0.5 && b.bottom - b.top > 1 && b.bottom - b.top <= H * 0.9);
+  const pinnedCache = new Map();
+  // Inside a fixed or stuck bar. barEls leaves out a full-screen fixed shell, so scrolled text in an app shell is not "pinned".
+  const pinned = (e) => {
+    let v = pinnedCache.get(e);
+    if (v === undefined) { v = barEls.some((b) => b.e.contains(e)); pinnedCache.set(e, v); }
+    return v;
+  };
+  // The element and those of its ancestors that can clip it: a fixed box is clipped only from its containing block up.
+  const clippers = (e) => {
+    const out = [];
+    let free = false;
+    for (let p = e; p && p !== document.body; p = p.parentElement) {
+      const cs = style(p);
+      if (cs.transform !== "none" || cs.filter !== "none" || cs.perspective !== "none" || /paint|layout|strict|content/.test(cs.contain)) free = false;
+      if (!free) out.push(p);
+      if (cs.position === "fixed") free = true;
+    }
+    return out;
+  };
   // Only the part of a box that its clipping ancestors leave visible can be seen or tapped.
   const visibleRect = (e, t) => {
     let [l, tp, r, b] = [t.left, t.top, t.right, t.bottom];
-    for (let p = e; p && p !== document.body; p = p.parentElement) {
+    for (const p of clippers(e)) {
       const cs = style(p);
       const pr = box(p);
       if (cs.overflowX !== "visible") [l, r] = [Math.max(l, pr.left), Math.min(r, pr.right)]; // each axis clips on its own
@@ -412,13 +436,15 @@
   const partial = (c, r) => {
     const v = visibleRect(c, r);
     if (!v || v.right - v.left < r.width - 1 || v.bottom - v.top < r.height - 1) {
-      for (let p = c.parentElement; p && p !== document.body; p = p.parentElement) {
+      for (const p of clippers(c).slice(1)) {
         const cs = style(p);
         const pr = box(p);
-        if ((cs.overflowX !== "visible" && (pr.left > r.left + 1 || pr.right < r.right - 1)) || (cs.overflowY !== "visible" && (pr.top > r.top + 1 || pr.bottom < r.bottom - 1))) return p.matches(PAN) ? "pan-region" : `clipped-by-${name(p).replace(/ ".*$/, "")}`;
+        if ((cs.overflowX !== "visible" && (pr.left > r.left + 1 || pr.right < r.right - 1)) || (cs.overflowY !== "visible" && (pr.top > r.top + 1 || pr.bottom < r.bottom - 1))) return panned(c, p) ? "pan-region" : `clipped-by-${tag(p)}`;
       }
       return "clipped-by-ancestor";
     }
+    // At the last stop, or in a fixed box, nothing brings the rest into view.
+    if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) return "cut-by-viewport";
     if (pinned(c)) return false;
     // A bar that really takes the taps over the control (a control painted above it, or a bar with pointer-events none, is reachable).
     const bar = barEls.find((b) => {
@@ -467,10 +493,10 @@
     const at = { left: near(o.eff.left, o.r.left), right: near(o.eff.right, o.r.right), top: near(o.eff.top, o.r.top), bottom: near(o.eff.bottom, o.r.bottom) };
     return { ...at, exact: ["left", "right", "top", "bottom"].every((side) => at[side] === o.r[side]) };
   };
+  const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
   // One widget only by a stated link: the control names the field (aria-controls) or both sit in one label. Anything else is judged.
   const inField = (a, b) => b.c.matches("input, select, textarea") && inside(a.r, b.r)
-    && ((b.c.id && a.c.getAttribute("aria-controls") === b.c.id) || (!!a.c.closest("label") && a.c.closest("label") === b.c.closest("label")));
-  const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+    && ((b.c.id && (a.c.getAttribute("aria-controls") || "").split(/\s+/).includes(b.c.id)) || (!!a.c.closest("label") && a.c.closest("label") === b.c.closest("label")));
   const dist = (a, b) => Math.hypot(Math.max(a.left - b.right, b.left - a.right, 0), Math.max(a.top - b.bottom, b.top - a.bottom, 0));
   const fullSize = ({ eff }) => eff.width + 1 >= MIN_TARGET && eff.height + 1 >= MIN_TARGET;
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
@@ -480,8 +506,8 @@
   // What a person sees of a control: its box when that is painted, else its content inside the padding.
   const clear = (c) => c === "transparent" || /(rgba|hsla)\(.*,\s*0\)$/.test(c) || /\/\s*0(\.0+)?\)$/.test(c);
   const chrome = (cs) => cs.boxShadow !== "none" || cs.backgroundImage !== "none" || !clear(cs.backgroundColor)
-    // A line on one side is a divider, not a frame.
-    || ["Right", "Left"].every((s) => parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none" && !clear(cs[`border${s}Color`]));
+    // A line on one side is a divider, not a frame; a line on both sides is one.
+    || [["Right", "Left"], ["Top", "Bottom"]].some((pair) => pair.every((s) => parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none" && !clear(cs[`border${s}Color`])));
   const drawn = ({ c, r }) => {
     const cs = style(c);
     if (chrome(cs)) return r;
@@ -542,8 +568,9 @@
       for (const { c, r } of hit) {
         if (late()) { incomplete.add("overlaps"); break; }
         if (c.contains(e) || e.contains(c) || passing(c, e) || [...hot].some((o) => o.contains(e))) continue;
-        const [l, rt] = [Math.max(vt.left, r.left), Math.min(vt.right, r.right)];
-        const [tp, bt] = [Math.max(vt.top, r.top), Math.min(vt.bottom, r.bottom)];
+        const d = drawn({ c, r });
+        const [l, rt] = [Math.max(vt.left, d.left), Math.min(vt.right, d.right)];
+        const [tp, bt] = [Math.max(vt.top, d.top), Math.min(vt.bottom, d.bottom)];
         if (rt - l <= 2 || bt - tp <= 4) continue;
         let n = 0;
         for (let x = l + 1; x < rt; x += GRID) for (const f of [0.25, 0.5, 0.75]) if (ownerOf(hitAt(x, tp + (bt - tp) * f)) === c) n += 1;
@@ -572,13 +599,6 @@
     holders.set(e, h);
     return h;
   };
-  const regions = new Map();
-  const inRegion = (e) => { // below a region that scrolls sideways on purpose
-    if (!e || e === doc) return false;
-    let v = regions.get(e);
-    if (v === undefined) { v = (scrollsX(e) && !pageScrollers.has(e)) || inRegion(e.parentElement); regions.set(e, v); }
-    return v;
-  };
   // The container search (holderOf) already stops at an ancestor with its own overflow, so a scroller is the boundary:
   // content in it is judged against a card inside it, never against a box outside it. A region role does not scroll.
   // `shown` already leaves out what is invisible or in a 1 px box; these two hide a box that keeps its size.
@@ -590,11 +610,11 @@
     return false;
   };
   // A line set tighter than its font (a figure at line-height 1) has glyph boxes taller than the line; nothing is painted there.
-  const leading = (e, r) => { const line = parseFloat(style(e).lineHeight); return textRects.has(e) && line ? Math.max(0, (r.bottom - r.top - line) / 2) : 0; };
+  const leading = (e, r) => { const line = parseFloat(style(e).lineHeight); return line ? Math.max(0, (r.bottom - r.top - line) / 2) : 0; };
   const escaping = [];
   for (const e of scoped) {
     if (!shown(e) || /^(absolute|fixed)$/.test(style(e).position)) continue;
-    if (inRegion(e.parentElement) || decor(e) || hiddenVisually(e)) continue;
+    if (decor(e) || hiddenVisually(e)) continue;
     // Text is judged against the element itself when it is the painted container, else against the one around it.
     const outer = holderOf(e);
     // Text that its own box cuts is `truncated`, not past the card.
@@ -602,7 +622,10 @@
     for (const [c, rs, text] of [[own, textRects.get(e), true], [outer, [box(e)], false]]) {
       if (!c || !rs || (c === e && !text)) continue; // a box is not its own container; its text still is judged against it
       const cr = box(c);
-      const past = Math.max(0, ...rs.map((r) => Math.max(r.right - cr.right, cr.left - r.left, r.bottom - cr.bottom - leading(e, r), cr.top - r.top - leading(e, r))));
+      const past = Math.max(0, ...rs.map((r) => {
+        const spare = text ? leading(e, r) : 0;
+        return Math.max(r.right - cr.right, cr.left - r.left, r.bottom - cr.bottom - spare, cr.top - r.top - spare);
+      }));
       const prev = escaping.find((o) => o.e === e);
       // Up to 2 px is glyph overhang (negative letter-spacing, gradient text), not a spill.
       if (past > 2 && !prev) escaping.push({ e, past, c });
@@ -624,7 +647,8 @@
     for (let p = e, n = 0; p && p !== document.body && n < 3; p = p.parentElement, n += 1) {
       const cs = style(p);
       const h = box(p).height;
-      const radius = cs.borderTopLeftRadius.endsWith("%") ? parseFloat(cs.borderTopLeftRadius) * h / 50 : parseFloat(cs.borderTopLeftRadius);
+      const corner = cs.borderTopLeftRadius.split(" ").pop(); // the vertical radius
+      const radius = parseFloat(corner) * (corner.endsWith("%") ? h / 100 : 1);
       if (h > 0 && radius >= h / 2 && chrome(cs)) return true;
     }
     return false;
@@ -655,7 +679,7 @@
       smallBody.push({ el: e, px: size });
     } else if (size >= MIN_TEXT && size < MIN_SECONDARY) smallSecondary.push({ el: e, px: size });
   }
-  const smallInputs = [...rootEl.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]), select, textarea, [contenteditable=true]")]
+  const smallInputs = [...rootEl.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]), select, textarea, " + EDITABLE)]
     .filter((e) => shown(e) && px(e) < MIN_INPUT)
     .map((e) => ({ el: e, px: px(e) }));
 
@@ -682,6 +706,7 @@
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     let split = null;
     for (let n = walker.nextNode(); n && !split && !late(); n = walker.nextNode()) {
+      if (!shown(n.parentElement) || decor(n.parentElement) || hiddenVisually(n.parentElement)) continue;
       for (const m of n.textContent.matchAll(/\S+/g)) {
         if (late()) break;
         if (m[0].length > 24 || /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(m[0])) continue; // CJK may break between any two characters
@@ -708,8 +733,10 @@
     if (n.nodeType !== 1 || n.matches("[aria-hidden=true]")) return "";
     const cs = style(n);
     if (cs.display === "none" || cs.visibility === "hidden") return "";
+    const label = n.getAttribute("aria-label")?.trim();
+    if (label) return label;
     if (n.tagName === "IMG") return n.getAttribute("alt") || "";
-    if (n.tagName === "svg" || n.tagName === "SVG") return n.querySelector(":scope > title")?.textContent || n.getAttribute("aria-label") || "";
+    if (n.tagName === "svg" || n.tagName === "SVG") return n.querySelector(":scope > title")?.textContent || "";
     return [...n.childNodes].map(content).join(" ");
   };
   const LABELABLE = "button, input, meter, output, progress, select, textarea";
@@ -717,10 +744,10 @@
     const ids = (e.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => document.getElementById(id)?.textContent || "").join(" ");
     // `labels` is only a NodeList on a labelable element (a form with a field named "labels" shadows it)
     const labels = e.matches(LABELABLE) && e.labels instanceof NodeList ? [...e.labels].map(content).join(" ") : "";
-    const own = e.matches("input[type=image]") ? e.getAttribute("alt") : e.matches("input[type=button], input[type=submit], input[type=reset]") ? e.value : "";
-    return [e.getAttribute("aria-label"), ids, labels, own, e.matches("input, select, textarea, [role=textbox], [role=searchbox], [role=combobox], [contenteditable=true]") ? "" : content(e), e.title].join(" ").trim();
+    const own = e.matches("input[type=image]") ? e.getAttribute("alt") : e.matches("input[type=submit], input[type=reset]") ? e.value || e.type : e.matches("input[type=button]") ? e.value : "";
+    return [e.getAttribute("aria-label"), ids, labels, own, e.matches("input, select, textarea, [role=textbox], [role=searchbox], [role=combobox], " + EDITABLE) ? "" : content(e), e.title].join(" ").trim();
   };
-  const unnamedControls = tappable.filter((c) => within("unnamedControls") && !nameOf(native.get(c) || c)).map((c) => ({ el: c, ...rect(c) }));
+  const unnamedControls = controls.filter((c) => within("unnamedControls") && !nameOf(native.get(c) || c)).map((c) => ({ el: c, ...rect(c) }));
   // The same heading text twice on the first screen (a page title and the card heading under it).
   const headingCount = {};
   const repeatedHeading = [];
@@ -735,7 +762,7 @@
   }
   // A vertical scroller in the root's scope under 40 % of the screen height with much more content, while the page does not
   // scroll apart from it: the document and every page scroller are still, or are the squeezed scroller itself or inside it.
-  const pageMoving = [doc, ...pageScrollers].filter((p) => p.scrollHeight > p.clientHeight + 1 && (p === doc || /(auto|scroll)/.test(style(p).overflowY)));
+  const pageMoving = [...(docMoves ? [doc] : []), ...[...pageScrollers].filter(scrollsY)];
   const squeezedScroller = scoped.filter((e) => {
     if (!within("squeezedScroller") || !shown(e) || !scrollsY(e) || e.matches("textarea, select, pre")) return false;
     if (pageMoving.some((p) => p !== e && !e.contains(p))) return false;
@@ -759,7 +786,7 @@
       covered += Math.max(0, b.bottom - Math.max(b.top, edge));
       edge = Math.max(edge, b.bottom);
     }
-    return Math.round((covered / H) * 100) / 100;
+    return covered / H;
   };
   const low = (b) => b.top + b.bottom > H;
   const bars = barEls.map((b) => ({ el: b.e, position: style(b.e).position, h: Math.round(b.bottom - b.top), top: Math.round(b.top) }));
@@ -768,13 +795,16 @@
   // A fixed or stuck element is positioned against the viewport, so it can cross the edge without widening the page.
   const vw = window.visualViewport?.width || W;
   const vh = window.visualViewport?.height || H;
-  const offscreen = all.filter((e) => shown(e) && /^(fixed|sticky)$/.test(style(e).position) && stuck(e, style(e)))
+  const offscreen = all.filter((e) => shown(e) && isBar(e))
     .map((e) => ({ e, r: box(e) }))
     // Wholly outside is a closed drawer; crossing the edge is the fault.
-    .filter(({ r }) => r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh && (r.right > vw + 1 || r.left < -1 || r.bottom > vh + 1 || r.top < -1))
-    // A bar stuck at a negative inset leaves its first rows out of view on purpose.
-    .filter(({ e }) => !(style(e).position === "sticky" && [style(e).top, style(e).bottom].some((inset) => parseFloat(inset) < 0)))
-    .map(({ e, r }) => ({ e, past: Math.max(r.right - vw, -r.left, r.bottom - vh, -r.top) }));
+    .filter(({ r }) => r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh)
+    .map(({ e, r }) => {
+      // A bar stuck at a negative inset leaves its first or last rows out of view on purpose.
+      const meant = (side) => style(e).position === "sticky" && parseFloat(style(e)[side]) < 0;
+      return { e, past: Math.max(r.right - vw, -r.left, meant("bottom") ? 0 : r.bottom - vh, meant("top") ? 0 : -r.top) };
+    })
+    .filter(({ past }) => past > 1);
   const offscreenFixed = outermost(offscreen).map((o) => ({ el: o.e, ...rect(o.e), past: Math.round(o.past) }));
 
   // Truncated text: an ellipsis or a clamp that actually cut something.
@@ -865,16 +895,22 @@
     repeatedHeading: repeatedHeading.length,
     squeezedScroller: squeezedScroller.length,
     distinctEdges: Object.keys(edgeCount).length,
-    barsOverShare: barsShare > MAX_BARS_SHARE ? barsShare : 0,
+    barsOverShare: barsShare > MAX_BARS_SHARE ? Math.round(barsShare * 1000) / 1000 : 0,
     truncated: truncated.length,
     vhRules: new Set(vhRules).size,
     zoomBlocked: meta.zoomBlocked ? 1 : 0,
   };
   // Elements become readable names only for the lists that are printed.
   const named = (list) => list.slice(0, LIMIT).map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v instanceof Element ? name(v) : v])));
-  // Coverage across scroll stops: each run adds the controls it sampled to a set kept on the window.
-  if (!(window.__mobileProbeSeen instanceof WeakSet)) window.__mobileProbeSeen = new WeakSet();
+  // Coverage across the scroll stops of one walk. Another layout, scope or page is another walk: what was whole there proves nothing here.
+  const walkOf = [W, H, style(doc).fontSize, matchMedia("(prefers-color-scheme: dark)").matches, doc.className, rootSelector, location.href].join("|");
+  if (!(window.__mobileProbeSeen instanceof WeakSet) || window.__mobileProbeWalk !== walkOf) {
+    [window.__mobileProbeSeen, window.__mobileProbeWhy, window.__mobileProbeWalk] = [new WeakSet(), new WeakMap(), walkOf];
+  }
   for (const o of hit) window.__mobileProbeSeen.add(o.c);
+  // Why a control was not whole at the stop where it was in view: the last stop alone would only say "above".
+  for (const u of unsampled) if (u.reason || u.where === "budget") window.__mobileProbeWhy.set(u.el, u.reason || "budget");
+  for (const u of coveredList) window.__mobileProbeWhy.set(u.el, "covered");
   const unseen = tappable.filter((c) => !window.__mobileProbeSeen.has(c));
   return JSON.stringify({
     ms: Math.round(performance.now() - t0),
@@ -887,8 +923,8 @@
     scrollRegions: scrollRegions.slice(0, LIMIT),
     targets: named(targets),
     sampling: { controls: tappable.length, sampled: hit.length, covered: coveredList.length, unsampled: unsampled.length, points: samples, incomplete: [...incomplete], unsampledList: Object.fromEntries(["above", "below", "side", "budget", "partial"].map((w) => [w, named(unsampled.filter((u) => u.where === w))])) },
-    scroller: pageEl === doc || pageEl === document.scrollingElement ? "document" : name(pageEl).replace(/ ".*$/, ""),
-    coverage: { controls: tappable.length, seen: tappable.length - unseen.length, unseen: unseen.length, unseenList: named(unseen.map((c) => ({ el: c, ...rect(c) }))) },
+    scroller: pageEl === doc || pageEl === document.scrollingElement ? "document" : tag(pageEl),
+    coverage: { controls: tappable.length, seen: tappable.length - unseen.length, unseen: unseen.length, unseenList: named(unseen.map((c) => ({ el: c, ...rect(c), why: window.__mobileProbeWhy.get(c) || "never in view" }))) },
     scrollTop: Math.round(pageEl.scrollTop), scrollHeight: pageEl.scrollHeight, clientHeight: pageEl.clientHeight,
     crowded: named(crowded),
     overlaps: named(overlaps),
@@ -905,7 +941,7 @@
     repeatedHeading: named(repeatedHeading),
     squeezedScroller: named(squeezedScroller),
     edges,
-    bars: { share: barsShare, list: named(bars) },
+    bars: { share: Math.round(barsShare * 100) / 100, list: named(bars) },
     truncated: named(truncated),
     vhRules: [...new Set(vhRules)].slice(0, LIMIT),
     meta,

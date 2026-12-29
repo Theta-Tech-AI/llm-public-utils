@@ -8,7 +8,7 @@
 - **Find the cause first.** The probe's `overflow` list names the outermost element past the right edge. Open its children: the culprit is usually one child that will not shrink.
 - **Flex or grid child refuses to shrink.** A flex item's `min-width` is `auto` (its content's width), so a long word, a URL, an id or a `white-space: nowrap` label keeps it wide. Fix: `min-width: 0` on the flex/grid child (and `overflow-wrap: anywhere` on the text in it). This is the most common cause.
 - **Fixed widths.** `width: 480px`, `min-width: 600px`, a grid with `grid-template-columns: 300px 1fr`. Fix: `max-width: 100%`, `minmax(0, 1fr)`, or one column under the breakpoint.
-- **Long unbreakable strings.** ids, file names, hashes, emails. Fix: `overflow-wrap: anywhere` on that text, never on the whole page.
+- **Long unbreakable strings.** ids, file names, hashes, emails. Fix: `overflow-wrap: anywhere` on that text, never on the whole page; `break-word` in a table cell.
 - **Media.** `img, video, canvas, svg { max-width: 100%; height: auto; }` where the app lacks it.
 - **Tables.** See below; never let a table set the page width.
 - **Not a fix:** `overflow-x: hidden` on `html`, `body` or the page wrapper. It also breaks `position: sticky` inside it.
@@ -26,7 +26,7 @@
 
 - Stats rows, filter forms, help text and status banners above the content: move them below the content or behind one control (a "Filter · 2" button that opens a sheet; a disclosure for stats).
 - A tall hero above a flex panel squeezes the list into the leftover height (`squeezedScroller`): give the view a screenful of its own and let the outer region scroll.
-- A page header in three rows: one row for menu + title + icons; page actions in one row below, two visible, the rest behind "More"; status into the content.
+- A page header in three rows: the menu, the title and the primary controls share one row while they fit; the rest goes behind "More", and status into the content (M6).
 - Two sticky bars: keep one, or make the second scroll with the page.
 
 ## 👆 Small or crowded targets
@@ -64,7 +64,7 @@ Find the layer that adds it in one step: walk up from the first misplaced text a
 - A panel inside a section inside a page, each with 16–24 px padding, leaves 300 px of a 390 px screen. Under the breakpoint, set nested groups' side padding to 0 and let the page margin be the only one; a card keeps one inset.
 - A shared component with its own side padding gives a second inset in every other host: fix it once in the component, never per host.
 - Text on a glowing or bordered panel keeps an inset: removing the padding is not "no card around one list".
-- Use the safe-area-aware page margin once, on the page container: `padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right))`.
+- Use the safe-area-aware page margin once, on the page container: the recipe of [M2](checklist.md). The insets are physical, so write `padding-left` and `padding-right`, never `padding-inline`, which swaps them in a right-to-left page.
 
 ## 🧱 Side-by-side layouts
 

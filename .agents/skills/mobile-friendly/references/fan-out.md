@@ -28,7 +28,7 @@ A page agent that needs a shared change writes it in its report (*file, change, 
 
 **Frame first, designed once.** Every page agent in the first campaign reported the same frame faults, and the header was then patched symptom by symptom. The frame owner designs the phone frame as one component (one grid, one row rule, the drawer, the margin) and lands the base rules (containment, one breakpoint) before the page agents start; page agents then see only their own faults.
 
-## 2. ✉️ The brief
+## 2. 📨 The brief
 
 Write one shared brief file and give each agent a short prompt that points at it plus its assignment. The brief carries:
 
@@ -57,7 +57,7 @@ Watch the screenshot folders. Each time new shots land, send them to the user in
 
 1. Merge the page branches one by one into an integration branch; a conflict means two owners touched one file: keep both intents, then tell the ledger. After the base rules land, search the merged diff for per-instance rules they now cover (size bumps, field sizes, per-host inset overrides, overflow hides) and delete them in the same batch.
 2. Run the typecheck and the build once on the merged tree.
-3. Start one local preview from the merged tree and run the probe on **every** page at 390 px (and 320 for the worst ones), with and without the page root. One table: page × count, before and after.
+3. Start one local preview from the merged tree and run the probe on **every** page of the inventory at the widths of [SKILL.md § happy](../SKILL.md#-when-is-an-agent-happy), with and without the page root. One table: page × count, before and after.
 4. Shoot every page at 390 px and 1280 px and send them: the desktop layout must not have moved.
 5. Review the diff with a second reader before merge, as any change.
 6. **Parity check on the deployed environment** after the deploy: the same pages, the same widths, the same probe. The result should match localhost. A difference (fonts not loaded, a different CDN asset, real data with longer names, a gateway banner) is a finding for the ledger, not a reason to iterate on the cloud.
@@ -76,6 +76,6 @@ Keep findings provider-neutral here (the framework and the fault, not the produc
 
 ## 6. 🧹 Clean up after each batch
 
-At each batch handoff and at session end, use the repository [cleanup skill](../../cleanup/SKILL.md) for the campaign artifacts. Measure disk use before and after. Close browser sessions and stop preview servers whose owners have finished. Keep a matched before-and-after pair for every accepted change and keep captures linked from reports, issues, or pending hosted checks.
+At each batch handoff and at session end, clean up the campaign's artifacts. Measure disk use before and after. Close browser sessions and stop preview servers whose owners have finished. Keep a matched before-and-after pair for every accepted change and keep captures linked from reports, issues, or pending hosted checks.
 
 Preview removals first. For a duplicate capture, verify that the retained copy is byte-identical and that the extra path has no references. For an obsolete build or dependency directory, confirm that it is reproducible and that no active preview uses it. Report the space recovered and any large artifact still in use.
