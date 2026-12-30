@@ -30,7 +30,7 @@ A cheap model tends to stop before signed or paid actions and ask. Clear those a
 
 ## A setup failure is not a result
 
-A lane that never got its scenario running has not tested anything: report it as *not run*, never as *held*. Before a timing window (a deploy, a scheduled job), prove that each start would be accepted: read the allowed actions, and check that the test data is at the right stage. Keep sessions and edit leases alive the way the real client does; a lane that lets its own lease lapse tests the lapse, not the scenario. When a vehicle keeps failing to start, change the vehicle (a longer run, a different stage) instead of retrying the setup.
+A lane that never got its scenario running has not tested anything: report its scenario as *not run*, never as *held*, and record the setup failure separately while still counting its setup hours in the wave's tester-hours ([api-flows.md](api-flows.md#clock-the-wave)). Before a timing window (a deploy, a scheduled job), prove that each start would be accepted: read the allowed actions, and check that the test data is at the right stage. Keep sessions and edit leases alive the way the real client does; a lane that lets its own lease lapse tests the lapse, not the scenario. When a vehicle keeps failing to start, change the vehicle (a longer run, a different stage) instead of retrying the setup.
 
 ## See also
 

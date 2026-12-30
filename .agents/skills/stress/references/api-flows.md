@@ -121,6 +121,15 @@ Each lane brief names: its part, its objects, its spend budget for paid or model
 
 Size the fleet by the *target's* capacity as well as the box's: API lanes are nearly free locally, so the limits become the gateway rate limit, the target's worker pool, and how many issues the coordinator can verify.
 
+### Clock the wave
+
+Every lane records its own start and end with the real clock (`date -u`), and the filing (or artifact-recording) time of each medium-or-worse finding. At the end of the wave report, report per lane and for the wave:
+
+- **Minutes to the first medium+ finding:** per lane, first qualifying finding time minus lane start; for the wave, earliest qualifying finding time across all lanes minus wave start (the earliest lane start). Report **no qualifying finding** when none was recorded.
+- **Medium+ findings per tester-hour:** per lane, that lane's qualifying findings divided by that lane's active hours; for the wave, total qualifying findings across all lanes divided by total active lane hours (the sum of every started lane's active hours, including lanes that found nothing, so the denominator is honest). Report **rate unavailable** when the denominator is zero.
+
+Keep setup time separate from test coverage: a lane that never starts is *not run* and adds no hours; a lane that started and failed during setup records the setup failure separately, includes its setup hours in total tester-hours, and marks its scenario *not run* (never *held*; see [oracles.md](oracles.md#a-setup-failure-is-not-a-result)). The count alone hides whether a class is exhausted; the rate against the previous wave says where the next wave should go.
+
 ### The hypothesis loop: code reader → live lane
 
 The code hunt and the live lanes are worth more together than apart.
