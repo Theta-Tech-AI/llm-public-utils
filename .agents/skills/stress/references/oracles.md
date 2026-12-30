@@ -1,6 +1,6 @@
 # Oracle lanes: let a property judge, not a script
 
-A driving lane walks one path and finds what breaks on it. An **oracle lane** checks one property across everything the system does, and finds a *class*. Most oracles are read-only and cheap, so run them beside the driving lanes, not after them. Each finding is a class with one owner, filed with the one-level-deeper paragraph from [findings.md](findings.md).
+A driving lane walks one path and finds what breaks on it. An **oracle lane** checks one property across everything the system does, and finds a *class*. Most oracles are read-only and cheap, so run them beside the driving lanes, not after them. Each finding is a class, filed at once with the template in [findings.md](findings.md); its owner and the one-level-deeper paragraph follow when the cause is proven.
 
 ## The oracles
 
@@ -17,7 +17,7 @@ A driving lane walks one path and finds what breaks on it. An **oracle lane** ch
 ## Rules
 
 - **Write the property down first**, in one sentence, before the lane looks at anything. A lane that starts browsing for problems becomes a comb pass.
-- **A finding is a class.** Report the property, every instance found, and the one place that should own the fact. Twelve instances of one class are one issue with twelve rows.
+- **A finding is a class.** File a confirmed failure at once and group the reports when the evidence shows one cause. Report the property, every instance found, and, once the cause is proven, the one place that should own the fact. Twelve instances of one class are one issue with twelve rows.
 - **The oracle needs a ground.** Consistency needs the route's real answer, cost needs the run list, ground truth needs a known-good output. If the ground is missing, say so and stop; do not guess it.
 - **Check the ground before you report.** A surprising result is often a wrong ground: the newest version instead of the approved one, or a tool that silently defaults to another environment (print the target before every conclusion; "everything vanished" usually means you asked the wrong place).
 - **A read can write.** On audited systems, downloads and some reads append audit records. Name those effects in the lane's brief instead of calling it read-only, and ask the environment's owner only when the reads go beyond what the brief already authorizes.
