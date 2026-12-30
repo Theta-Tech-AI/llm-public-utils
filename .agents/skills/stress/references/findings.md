@@ -12,7 +12,7 @@ Shared policy for comb, mischief, and bug hunter. Modes decide *how* to hunt; th
 | Situation | Do this |
 |-----------|---------|
 | Repo has GitHub and you can file issues | **One issue per distinct real finding**; give the user hyperlinks when you summarize |
-| No GitHub / no permission | Write a **markdown or HTML artifact** (preferably in-repo so it can be committed) |
+| No GitHub / no permission | Write a **markdown or HTML artifact** (preferably in-repo so it can be committed), with a UTC timestamp (`date -u`) on each medium+ finding so wave timing metrics stay complete |
 | User asked to auto-fix | Fix **small, additive, tested** knots as you go; still **file** large or load-bearing ones |
 | Unclear | Ask once, then proceed with filing |
 
@@ -26,7 +26,7 @@ A final-message-only finding is **not durable**. Comments can always be added la
 
 ### Subagents must file too
 
-If you spawn subagents, their prompt must **explicitly require** GitHub issue creation or commenting for every confirmed finding (same detail bar as this doc). Do not let a subagent return bugs only in its final message to the parent — that dies with the session. The parent should verify issue URLs exist before treating the hunt as done.
+If you spawn subagents, their prompt must **explicitly require** durable recording for every confirmed finding using the same table above: a GitHub issue or comment when GitHub filing is available, or a UTC-timestamped (`date -u`) entry in the shared in-repo artifact when it is not (same detail bar as this doc). Do not let a subagent return bugs only in its final message to the parent — that dies with the session. The parent should verify every issue URL or artifact path exists before treating the hunt as done.
 
 ## What counts as a "real" finding
 
@@ -373,6 +373,7 @@ Summarize for the user:
 - Surfaces used (browser / API / hybrid)
 - Links to every issue (or artifact path)
 - Severity mix (counts per severity label)
+- Clock: minutes to the first medium+ finding (or *no qualifying finding*) and medium+ findings per tester-hour (or *rate unavailable* at zero hours), counting both filed issues and timestamped artifact-only medium+ findings, with setup failures separated from run scenarios ([api-flows.md](api-flows.md#clock-the-wave))
 - Ask which items to fix now if they haven't already said
 
 ## See also
